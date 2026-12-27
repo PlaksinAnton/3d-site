@@ -1,11 +1,11 @@
 // Builds site/assets/enigma-{mobile,desktop,outline}.glb from model/Enigma_I_web.glb.
 // See docs/model-pipeline.md.
-import { readFileSync, mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { BODY, MOVING, readSource } from './source.mjs';
+import { BODY, MOVING, bounds, readSource } from './source.mjs';
 import { buildLabels, isText } from './labels.mjs';
 import { dropTriangles, join, simplify, simplifyTube } from './simplify.mjs';
 import { coverage, readPixels, repairNormals, shrink, toKtx2 } from './textures.mjs';
@@ -17,8 +17,9 @@ const only = process.argv[2]; // build one file: mobile, desktop or outline
 
 const VARIANTS = {
   // error: allowed distance from the source surface, in mm
-  mobile: { size: 1024, error: 0.07, color: 190, orm: 128, normal: 160, label: 200, uvBits: 13 },
-  desktop: { size: 2048, error: 0.04, color: 200, orm: 160, normal: 200, label: 200, uvBits: 14 },
+  // wood: size of the wood colour, the largest surface on the screen
+  mobile: { size: 1024, wood: 2048, error: 0.085, color: 190, orm: 128, normal: 160, label: 200, uvBits: 13 },
+  desktop: { size: 2048, wood: 2048, error: 0.04, color: 200, orm: 160, normal: 200, label: 200, uvBits: 14 },
 };
 
 // Parts that are thin, round or deep inside take more.
@@ -43,7 +44,8 @@ const STEP = (2 * Math.PI) / 26;
 const ringTurn = Object.fromEntries(['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].map((name) => [name, ringTurnOf(name)]));
 const used = source.parts.filter((part) => !/^Rotor_(Left|Middle)$/.test(part.group));
 const labels = buildLabels(used);
-const solid = used.filter((part) => !isText(part)).map((part) => dropTriangles(part, HIDDEN[part.id]));
+// The cables stay whole: they hang in the light and their undersides are needed for the shadow.
+const solid = used.filter((part) => !isText(part)).map((part) => (part.material === 'Enigma_Cable' ? part : dropTriangles(part, HIDDEN[part.id])));
 
 function ringTurnOf(name) {
   // A digit is known by its triangle count, its place by the step on the ring.
@@ -93,6 +95,12 @@ function paintSwatches({ data }, kind) {
   }
 }
 
+// The source wood is evenly half glossy (0.46 to 0.51), which reads as plastic in a cold side light.
+// Rougher, with the difference between grain and pores made stronger.
+function roughenWood({ data }) {
+  for (let i = 1; i < data.length; i += 3) data[i] = Math.max(110, Math.min(235, 158 + (data[i] - 123) * 2.5));
+}
+
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 for (const [name, settings] of Object.entries(VARIANTS)) if (!only || only === name) await buildModel(name, settings);
@@ -101,9 +109,15 @@ if (!only || only === 'outline') await buildOutline();
 async function buildModel(name, settings) {
   const document = new Document();
   document.createExtension(KHRTextureBasisu).setRequired(true);
-  const texture = async (label, pixels, options) => document.createTexture(label).setMimeType('image/ktx2').setImage(await toKtx2(`${name}-${label}`, pixels, options));
+  const encoding = [];
+  const texture = (label, pixels, options) => {
+    const result = document.createTexture(label).setMimeType('image/ktx2');
+    encoding.push(toKtx2(pixels, options).then((image) => result.setImage(image)));
+    return result;
+  };
   const materials = {};
-  const material = (key) => (materials[key] ??= document.createMaterial(key).setDoubleSided(true));
+  // One-sided, unlike the source. Two-sided walls show their dark inside at every edge as dotted lines.
+  const material = (key) => (materials[key] ??= document.createMaterial(key));
 
   const original = Object.fromEntries(source.document.getRoot().listTextures().map((t) => [t.getName(), t.getImage()]));
   for (const atlas of [...ATLASES, 'Enigma_Cable']) {
@@ -113,10 +127,13 @@ async function buildModel(name, settings) {
       if (atlas === 'Enigma_Cable') pixels = shrink(pixels, new Uint8Array(pixels.size ** 2).fill(1), settings.size / 4);
       else {
         if (kind === 'Normal') repairNormals(pixels);
+        if (atlas === 'Enigma_Wood' && kind === 'ORM') roughenWood(pixels);
         if (atlas === 'Enigma_Parts') paintSwatches(pixels, kind);
-        pixels = shrink(pixels, masks[atlas], settings.size);
+        pixels = shrink(pixels, masks[atlas], atlas === 'Enigma_Wood' && kind === 'BaseColor' ? settings.wood : settings.size);
       }
-      maps[kind] = await texture(`${atlas}_${kind}`, pixels, { srgb: kind === 'BaseColor', quality: settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]] });
+      // The small format has few dark shades and turns the dark brown of the parts purple.
+      const quality = atlas === 'Enigma_Parts' && kind === 'BaseColor' ? 'uastc' : settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]];
+      maps[kind] = texture(`${atlas}_${kind}`, pixels, { srgb: kind === 'BaseColor', quality });
     }
     for (const key of atlas === 'Enigma_Parts' ? [atlas, 'Enigma_Plug'] : [atlas]) {
       material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
@@ -125,18 +142,20 @@ async function buildModel(name, settings) {
   const glass = (key, color, roughness) => material(key).setBaseColorFactor(color).setRoughnessFactor(roughness).setMetallicFactor(0).setAlphaMode('BLEND');
   glass('Glass_Window', [1, 1, 1, 0.12], 0.04);
   glass('Glass_Bulb', [1, 1, 1, 0.18], 0.02);
-  glass('Filter_Green', [0.03, 0.42, 0.12, 0.75], 0.12);
+  glass('Filter_Green', [0.004, 0.09, 0.02, 0.85], 0.12);
 
   // Letters: white with alpha; the colour sits in the vertices.
   let sheet = labels.alpha, size = labels.size;
   while (size > settings.size) { sheet = halfAlpha(sheet, size); size /= 2; }
   const rgba = Buffer.alloc(size * size * 4, 255);
   for (let i = 0; i < size * size; i++) rgba[i * 4 + 3] = sheet[i];
-  material('Enigma_Label').setBaseColorTexture(await texture('Enigma_Label', { data: rgba, size, channels: 4 }, { srgb: true, quality: settings.label }))
+  material('Enigma_Label').setBaseColorTexture(texture('Enigma_Label', { data: rgba, size, channels: 4 }, { srgb: true, quality: settings.label }))
     .setAlphaMode('BLEND').setRoughnessFactor(0.5).setMetallicFactor(0);
 
-  const parts = solid.map((part) => (part.material === 'Enigma_Cable' ? simplifyTube : simplify)(part, settings.error * factor(part.id)));
+  const parts = solid.map((part) => 
+    (part.material === 'Enigma_Cable' ? simplifyTube : simplify)(part, settings.error * factor(part.id)));
   assemble(document, [...parts, ...labels.meshes], material);
+  await Promise.all(encoding);
   await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: settings.uvBits, quantizeColor: 8 }));
   await save(document, `enigma-${name}.glb`);
 }
@@ -192,11 +211,13 @@ function rank(material) { return /Glass|Filter/.test(material) ? 2 : material ==
 // The dark shape shown while the model loads: one object, no textures, case open.
 async function buildOutline() {
   const document = new Document();
-  const material = document.createMaterial('Enigma_Outline').setBaseColorFactor([0.03, 0.03, 0.03, 1]).setRoughnessFactor(0.6).setMetallicFactor(0).setDoubleSided(true);
+  const material = document.createMaterial('Enigma_Outline').setBaseColorFactor([0.03, 0.03, 0.03, 1]).setRoughnessFactor(0.6).setMetallicFactor(0);
   const placed = [];
   for (const part of solid) {
     if (/^(Wiring|Lamp_|Chassis|Spindle|Entry_Disc|Reflector|Battery_Box|Bolt_)|Glass|Metal_Plain/.test(part.id)) continue;
-    const coarse = simplify(part, 0.5, { prune: true, textured: false });
+    const { min, max } = bounds(part.position);
+    if (Math.hypot(...max.map((v, k) => v - min[k])) < 0.012) continue; // screws and pins
+    const coarse = simplify(part, 0.8, { prune: true, textured: false });
     if (coarse.index.length < 3) continue;
     for (const group of part.group.startsWith('Rotor_') ? MOVING.filter((n) => n.startsWith('Rotor_')) : [part.group]) placed.push(place(coarse, source.groups[group]));
   }
@@ -229,7 +250,6 @@ function place(part, at) {
 
 async function save(document, file) {
   const bytes = await io.writeBinary(document);
-  const { writeFileSync } = await import('node:fs');
   writeFileSync(ASSETS + file, bytes);
   let triangles = 0;
   const table = {};

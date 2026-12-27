@@ -1,0 +1,92 @@
+// Pictures of the source and of a built file from the same places, side by side.
+//   node compare.mjs mobile|desktop [view,view...] [flat|lit|dark]
+// Needs Playwright with Chromium. Pictures go to out/.
+import { createRequire } from 'node:module';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import http from 'node:http';
+import sharp from 'sharp';
+import { SOURCE } from './source.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const [variant = 'mobile', views = 'home,keys,rotors,half', light = 'flat'] = process.argv.slice(2);
+const REPO = new URL('../../', import.meta.url).pathname;
+const three = '/tools/model/node_modules/three';
+
+const html = `<!doctype html><body style="margin:0"><script type="importmap">{"imports":{"three":"${three}/build/three.module.js","three/addons/":"${three}/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const deg = Math.PI / 180, libs = '${three}/examples/jsm/libs/';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1100, 800); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1100 / 800, .02, 30);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+const [environment, key, back] = { flat: [.6, 2.2, 0], lit: [.1, 4, .5], dark: [.12, 0, 1.5] }['${light}'];
+scene.environmentIntensity = environment;
+const lamp = new THREE.DirectionalLight(0xffe2bd, key); lamp.position.set(.4, 1.2, .8); lamp.castShadow = true;
+Object.assign(lamp.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5 }); lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.normalBias = .002;
+const cold = new THREE.DirectionalLight(0xc9d0d8, back); cold.position.set(-.5, .3, -1);
+const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, .04, 1.2), new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: .8 }));
+table.position.y = -.02; table.receiveShadow = true;
+scene.add(lamp, cold, table);
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(libs + 'draco/gltf/'))
+  .setKTX2Loader(new KTX2Loader().setTranscoderPath(libs + 'basis/').detectSupport(renderer)).setMeshoptDecoder(MeshoptDecoder);
+const model = (await loader.loadAsync('/model.glb')).scene; scene.add(model);
+model.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.material.transparent && !o.material.transmission; } });
+// angle round, angle down, distance, target, lid, flap, cover
+const VIEWS = {
+  home: [.5, 1.047, 1.45, [0, .15, .01], 1, 1, 0], front: [0, .9, .75, [0, .08, .05], 1, 1, 0], keys: [.3, .75, .33, [0, .11, .08], 1, 1, 0],
+  plugs: [.15, 1.35, .42, [0, .045, .17], 1, 1, 0], lid: [0, 1.35, .5, [0, .26, -.2], 1, 1, 0], back: [2.7, 1.1, 1, [0, .12, 0], 1, 1, 0],
+  rotors: [.25, .72, .42, [-.015, .09, -.07], 1, 1, 1], under: [.2, .9, .45, [0, .18, -.15], 1, 1, 1],
+  half: [.5, 1, .6, [0, .12, 0], .5, .5, 0], cover: [.5, 1, .6, [0, .12, 0], 1, .5, .5], closed: [.6, 1.1, 1, [0, .08, 0], 0, 0, 0],
+};
+window.shoot = (name) => {
+  const [theta, phi, distance, target, lid, flap, cover] = VIEWS[name], node = (n) => model.getObjectByName(n);
+  node('Case_Lid').rotation.x = -105 * deg * lid; node('Case_Flap').rotation.x = 90 * deg * flap; node('Cover').rotation.x = -100 * deg * cover;
+  for (let i = 1; i < 7; i++) node('Cable_' + i).visible = flap === 1;
+  const at = new THREE.Vector3(...target);
+  camera.position.setFromSphericalCoords(distance, phi, theta).add(at); camera.lookAt(at);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.ready = true;
+</script>`;
+
+const types = { '.js': 'text/javascript', '.wasm': 'application/wasm' };
+async function shoot(file) {
+  const server = http.createServer((request, response) => {
+    const url = request.url.split('?')[0];
+    try {
+      const body = url === '/' ? html : readFileSync(url === '/model.glb' ? file : REPO + url);
+      response.writeHead(200, { 'content-type': url === '/' ? 'text/html' : types[extname(url)] ?? 'application/octet-stream' });
+      response.end(body);
+    } catch { response.writeHead(404); response.end(); }
+  }).listen(0);
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
+  page.on('pageerror', (error) => console.error(error.message));
+  await page.goto(`http://localhost:${server.address().port}/`);
+  await page.waitForFunction('window.ready', null, { timeout: 90000 });
+  const pictures = [];
+  for (const view of views.split(',')) pictures.push(Buffer.from((await page.evaluate((name) => window.shoot(name), view)).split(',')[1], 'base64'));
+  await browser.close();
+  server.close();
+  return pictures;
+}
+
+const [before, after] = await Promise.all([shoot(SOURCE), shoot(`${REPO}site/assets/enigma-${variant}.glb`)]);
+mkdirSync(new URL('out/', import.meta.url), { recursive: true });
+for (const [i, view] of views.split(',').entries()) {
+  const [a, b] = await Promise.all([before[i], after[i]].map((picture) => sharp(picture).removeAlpha().raw().toBuffer()));
+  let far = 0;
+  for (let p = 0; p < a.length; p += 3) if (Math.abs(a[p] + a[p + 1] + a[p + 2] - b[p] - b[p + 1] - b[p + 2]) > 120) far++;
+  const file = new URL(`out/compare-${variant}-${light}-${view}.jpg`, import.meta.url).pathname;
+  await sharp({ create: { width: 2200, height: 800, channels: 3, background: '#000' } })
+    .composite([{ input: before[i], left: 0, top: 0 }, { input: after[i], left: 1100, top: 0 }]).jpeg({ quality: 88 }).toFile(file);
+  console.log(view, `${((far / (a.length / 3)) * 100).toFixed(2)} % of pixels differ by more than 40 levels`, file);
+}

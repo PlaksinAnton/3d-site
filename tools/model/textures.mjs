@@ -1,7 +1,9 @@
 // Shrinks the atlases. Pixels outside the drawn surfaces are black in the source and would
 // bleed into the edges when the texture gets smaller, so they are left out and filled from their neighbours.
-import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { fillTriangle } from './pack.mjs';
 
@@ -67,13 +69,18 @@ export function repairNormals({ data }) {
 }
 
 // quality: 1..255 for the small ETC1S format, or 'uastc' for the precise one.
-export async function toKtx2(name, { data, size, channels = 3 }, { srgb, quality }) {
-  const png = `${OUT}${name}.png`, ktx = `${OUT}${name}.ktx2`;
-  await sharp(data, { raw: { width: size, height: size, channels } }).png({ compressionLevel: 1 }).toFile(png);
+// Encoding is slow, so finished textures stay in out/ under a name made from their content.
+export async function toKtx2({ data, size, channels = 3 }, { srgb, quality }) {
   const encoding = quality === 'uastc'
-    ? ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '1.5', '--zstd', '19']
+    ? ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '3', '--zstd', '19']
     : ['--encode', 'basis-lz', '--clevel', '3', '--qlevel', String(quality)];
-  execFileSync(KTX, ['create', '--format', `R8G8B8${channels === 4 ? 'A8' : ''}_${srgb ? 'SRGB' : 'UNORM'}`,
-    '--assign-tf', srgb ? 'srgb' : 'linear', '--generate-mipmap', ...encoding, png, ktx]);
+  const args = ['create', '--format', `R8G8B8${channels === 4 ? 'A8' : ''}_${srgb ? 'SRGB' : 'UNORM'}`,
+    '--assign-tf', srgb ? 'srgb' : 'linear', '--generate-mipmap', ...encoding];
+  const name = OUT + createHash('sha1').update(data).update(args.join()).digest('hex').slice(0, 16);
+  const png = `${name}.png`, ktx = `${name}.ktx2`;
+  if (!existsSync(ktx)) {
+    await sharp(data, { raw: { width: size, height: size, channels } }).png({ compressionLevel: 1 }).toFile(png);
+    await promisify(execFile)(KTX, [...args, png, ktx]);
+  }
   return readFileSync(ktx);
 }
