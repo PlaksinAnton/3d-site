@@ -1,0 +1,53 @@
+# Site structure and agreements
+
+Stage 2: a working mock-up with a stand-in model. No build step, no dependencies to install.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `model/` | Source model. Never edited. Work on copies in `site/assets/` (created in stage 3). |
+| `docs/3d-notes.md.md` | Main document for optimisation and 3D behaviour. |
+| `site/index.html` | All pages. One document, so the 3D canvas survives navigation. |
+| `site/css/style.css` | Styles. Palette variables are at the top. |
+| `site/js/app.js` | Menu, pages (`#how-its-built` and so on), buttons. |
+| `site/js/viewer.js` | Renderer, camera, controls, points on the model, render on demand. |
+| `site/js/gestures.js` | Tells a tap from a rotation. |
+| `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
+| `site/js/room.js` | Table, lamp, back light, blurred room, dust. |
+| `site/js/intro.js` | Timeline of the arrival from the dark. |
+| `site/js/placeholder.js` | Stand-in model. Replaced by the GLB in stage 3. |
+| `site/js/perf.js` | Local performance test: one six-second turn from the home view. |
+| `site/vendor/three/` | three.js 0.187.0, unmodified. |
+
+## Model contract
+
+- Metres, Y up, front towards +Z. Root `Enigma`, raised 0.004 m. The table top is y = 0.
+- `machine-state.js` needs `Case_Lid`, `Case_Flap`, `Cover`, `Cable_1`..`Cable_6`, `Rotor_Left`, `Rotor_Middle`, `Rotor_Right`.
+- Closed is rotation.x = 0. Open is -105° (`Case_Lid`), 90° (`Case_Flap`), -100° (`Cover`). A rotor step is 2π/26.
+- Cable materials must not be shared with parts that stay visible: they fade out before the flap closes.
+- Order of movement: the cover waits for the lid, the lid waits for the cover, the flap waits for the cables.
+- Camera target (0, 0.15, 0.01). It never goes below the table.
+
+## Interaction
+
+- Drag always rotates, also when it starts on a point. A tap is under 400 ms and moves less than 10 px (touch) or 4 px (mouse).
+- Tap a point, or the lid, flap or cover itself, to move that part. Tap a rotor to turn it one step.
+- The bar has buttons for turning, so nothing depends on dragging alone (WCAG 2.5.7).
+- The machine page does not scroll, so both scroll options in the notes are not needed there.
+
+## For stage 3
+
+- Swap `createPlaceholder()` for the GLB loader. `intro.js` has `HOLD_AT`: the moment to wait at until the model is ready.
+- `placePoints()` and `partUnder()` raycast against the whole model. With the real one, use simple invisible boxes.
+- Dust drifts while something moves and for four seconds after, then the page stops drawing.
+- Minify three.js and the site code. Draw calls include the shadow pass.
+
+## Open it locally
+
+```sh
+cd site
+python -m http.server 8080      # or: npx http-server -p 8080
+```
+
+Open `http://localhost:8080`. From a phone in the same Tailscale network: `http://<computer's Tailscale IP>:8080`.

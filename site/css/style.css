@@ -169,7 +169,7 @@ time { font: 500 36px/1 var(--title); color: var(--amber); }
   /* The path runs down on the left, through the reflector and back up on the right. */
   .path { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; padding: 20px; }
   .track { grid-template-columns: 1fr; }
-  .track.there, .track.back { grid-row: 1; margin: 0; }
+  .track.there, .track + .turn + .track { grid-row: 1; margin: 0; }
   .turn { position: static; grid-column: 1 / -1; width: auto; height: 56px; margin-top: 12px; border-radius: 6px 6px 28px 28px; }
   .track::before { inset: 0 auto -14px 50%; width: 3px; height: auto; }
   .path figcaption { grid-column: 1 / -1; }
