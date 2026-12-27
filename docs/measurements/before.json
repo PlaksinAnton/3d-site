@@ -1,0 +1,226 @@
+{
+  "phone": {
+    "bytes": {
+      "page": 476935,
+      "decoders": 71409,
+      "model": 13261132,
+      "total": 13809476,
+      "totalUnpacked": 16002470
+    },
+    "frame": {
+      "calls": 672,
+      "triangles": 1843276,
+      "textureBytes": 828549803,
+      "geometries": 227,
+      "textures": 21,
+      "programs": 16
+    },
+    "files": {
+      "/before/": {
+        "bytes": 2830,
+        "unpacked": 8554
+      },
+      "/before/css/style.css": {
+        "bytes": 3556,
+        "unpacked": 12223
+      },
+      "/before/js/app.js": {
+        "bytes": 1486,
+        "unpacked": 4608
+      },
+      "/before/js/viewer.js": {
+        "bytes": 4888,
+        "unpacked": 15204
+      },
+      "/site/fonts/cutive-latin-400-normal.woff2": {
+        "bytes": 23392,
+        "unpacked": 23392
+      },
+      "/site/fonts/golos-text-latin-wght-normal.woff2": {
+        "bytes": 40248,
+        "unpacked": 40248
+      },
+      "/site/vendor/three/three.module.js": {
+        "bytes": 113927,
+        "unpacked": 658900
+      },
+      "/site/vendor/three/OrbitControls.js": {
+        "bytes": 8098,
+        "unpacked": 40918
+      },
+      "/site/vendor/three/RoomEnvironment.js": {
+        "bytes": 1548,
+        "unpacked": 4960
+      },
+      "/before/js/placeholder.js": {
+        "bytes": 374,
+        "unpacked": 720
+      },
+      "/before/js/machine-state.js": {
+        "bytes": 1232,
+        "unpacked": 3181
+      },
+      "/before/js/gestures.js": {
+        "bytes": 556,
+        "unpacked": 1313
+      },
+      "/before/js/room.js": {
+        "bytes": 2643,
+        "unpacked": 7421
+      },
+      "/before/js/intro.js": {
+        "bytes": 760,
+        "unpacked": 1609
+      },
+      "/site/vendor/three/three.core.js": {
+        "bytes": 234805,
+        "unpacked": 1474799
+      },
+      "/site/vendor/three/loaders/GLTFLoader.js": {
+        "bytes": 23861,
+        "unpacked": 119861
+      },
+      "/site/vendor/three/loaders/DRACOLoader.js": {
+        "bytes": 5626,
+        "unpacked": 19155
+      },
+      "/site/vendor/three/utils/BufferGeometryUtils.js": {
+        "bytes": 8572,
+        "unpacked": 39153
+      },
+      "/site/vendor/three/utils/SkeletonUtils.js": {
+        "bytes": 3021,
+        "unpacked": 11535
+      },
+      "/model/Enigma_I_web.glb": {
+        "bytes": 13261132,
+        "unpacked": 13261132
+      },
+      "/site/vendor/three/libs/draco/draco_wasm_wrapper.js": {
+        "bytes": 10840,
+        "unpacked": 58456
+      },
+      "/site/vendor/three/libs/draco/draco_decoder.wasm": {
+        "bytes": 54943,
+        "unpacked": 192420
+      },
+      "/before/js/perf.js": {
+        "bytes": 1138,
+        "unpacked": 2708
+      }
+    },
+    "errors": []
+  },
+  "desktop": {
+    "bytes": {
+      "page": 476935,
+      "decoders": 71409,
+      "model": 13261132,
+      "total": 13809476,
+      "totalUnpacked": 16002470
+    },
+    "frame": {
+      "calls": 672,
+      "triangles": 1843276,
+      "textureBytes": 828549803,
+      "geometries": 227,
+      "textures": 21,
+      "programs": 16
+    },
+    "files": {
+      "/before/": {
+        "bytes": 2830,
+        "unpacked": 8554
+      },
+      "/before/css/style.css": {
+        "bytes": 3556,
+        "unpacked": 12223
+      },
+      "/before/js/app.js": {
+        "bytes": 1486,
+        "unpacked": 4608
+      },
+      "/before/js/viewer.js": {
+        "bytes": 4888,
+        "unpacked": 15204
+      },
+      "/site/fonts/cutive-latin-400-normal.woff2": {
+        "bytes": 23392,
+        "unpacked": 23392
+      },
+      "/site/fonts/golos-text-latin-wght-normal.woff2": {
+        "bytes": 40248,
+        "unpacked": 40248
+      },
+      "/site/vendor/three/OrbitControls.js": {
+        "bytes": 8098,
+        "unpacked": 40918
+      },
+      "/site/vendor/three/RoomEnvironment.js": {
+        "bytes": 1548,
+        "unpacked": 4960
+      },
+      "/before/js/placeholder.js": {
+        "bytes": 374,
+        "unpacked": 720
+      },
+      "/site/vendor/three/three.module.js": {
+        "bytes": 113927,
+        "unpacked": 658900
+      },
+      "/before/js/machine-state.js": {
+        "bytes": 1232,
+        "unpacked": 3181
+      },
+      "/before/js/gestures.js": {
+        "bytes": 556,
+        "unpacked": 1313
+      },
+      "/before/js/intro.js": {
+        "bytes": 760,
+        "unpacked": 1609
+      },
+      "/before/js/room.js": {
+        "bytes": 2643,
+        "unpacked": 7421
+      },
+      "/site/vendor/three/loaders/DRACOLoader.js": {
+        "bytes": 5626,
+        "unpacked": 19155
+      },
+      "/site/vendor/three/loaders/GLTFLoader.js": {
+        "bytes": 23861,
+        "unpacked": 119861
+      },
+      "/site/vendor/three/three.core.js": {
+        "bytes": 234805,
+        "unpacked": 1474799
+      },
+      "/site/vendor/three/utils/BufferGeometryUtils.js": {
+        "bytes": 8572,
+        "unpacked": 39153
+      },
+      "/site/vendor/three/utils/SkeletonUtils.js": {
+        "bytes": 3021,
+        "unpacked": 11535
+      },
+      "/model/Enigma_I_web.glb": {
+        "bytes": 13261132,
+        "unpacked": 13261132
+      },
+      "/site/vendor/three/libs/draco/draco_wasm_wrapper.js": {
+        "bytes": 10840,
+        "unpacked": 58456
+      },
+      "/site/vendor/three/libs/draco/draco_decoder.wasm": {
+        "bytes": 54943,
+        "unpacked": 192420
+      },
+      "/before/js/perf.js": {
+        "bytes": 1138,
+        "unpacked": 2708
+      }
+    },
+    "errors": []
+  }
+}
