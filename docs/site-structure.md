@@ -36,6 +36,13 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 - The bar has buttons for turning, so nothing depends on dragging alone (WCAG 2.5.7).
 - The machine page does not scroll, so both scroll options in the notes are not needed there.
 
+- The menu has no panel. On wide screens it lies over the scene and the camera is shifted (`--covered`), below 900 px it opens over the whole screen.
+- With reduced motion the intro is light only. *Replay intro* always plays it in full.
+
+## Look
+
+Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text: Golos Text. Large areas are near black and neutral. Brown belongs to the wood, amber marks what can be pressed and the current page.
+
 ## For stage 3
 
 - Swap `createPlaceholder()` for the GLB loader. `intro.js` has `HOLD_AT`: the moment to wait at until the model is ready.

@@ -16,7 +16,6 @@ function setMenu(open) {
   sidebar.inert = narrow.matches && !open;
 }
 menuButton.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
-$('#scrim').addEventListener('click', () => setMenu(false));
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !document.body.classList.contains('menu-open')) return;
   setMenu(false);
@@ -75,7 +74,7 @@ try {
     introPlayed = true;
     location.hash = '#machine';
     setMenu(false);
-    viewer.playIntro();
+    viewer.playIntro({ requested: true });
   });
   for (const button of document.querySelectorAll('[data-show]')) {
     button.addEventListener('click', () => {

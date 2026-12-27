@@ -6,17 +6,15 @@
 <title>Enigma</title>
 <meta name="claude:search" content="Website mock-up about the Enigma cipher machine. A full-screen 3D machine on a wooden table in a dark room can be turned, zoomed and opened by tapping points on it. A sidebar leads to short pages on how it is built, how it encrypts, its history and the sources.">
 <meta name="description" content="Turn an Enigma cipher machine in 3D, open its case and see how it worked.">
-<meta name="theme-color" content="#111314">
+<meta name="theme-color" content="#0d0b09">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
 <body data-page="machine">
 
 <button id="menu-button" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu"><span></span><span></span></button>
-<div id="scrim"></div>
-
 <nav id="sidebar" aria-label="Site">
-  <a class="plate" href="#machine">Enigma</a>
+  <a class="brand" href="#machine">Enigma</a>
   <ul>
     <li><a href="#machine">The machine</a></li>
     <li><a href="#how-its-built">How it’s built</a></li>
@@ -104,7 +102,7 @@
       <div><dt><a href="https://codesandciphers.org.uk/enigma/enigma2.htm" rel="noopener">The components of the Enigma machine</a></dt><dd>Tony Sale, Codes and Ciphers. Rotor motion, plugboard, the reflector’s flaw.</dd></div>
       <div><dt><a href="https://www.bl.uk/stories/blogs/posts/polish-mathematicians-and-cracking-the-enigma" rel="noopener">Polish mathematicians and cracking the Enigma</a></dt><dd>British Library. 1932 and the meeting of July 1939.</dd></div>
       <div><dt><a href="https://cryptomuseum.com/crypto/bombe" rel="noopener">Bombe</a></dt><dd>Crypto Museum. The first machines at Bletchley Park.</dd></div>
-      <div><dt><a href="https://github.com/mattdesl/dictionary-of-colour-combinations" rel="noopener">A Dictionary of Color Combinations</a></dt><dd>Sanzo Wada, 1930s, as an open dataset. Combination 288 gives the amber, sepia, taupe and black used here. Ivory Buff and Vandyke Brown come from combinations 190 and 118.</dd></div>
+      <div><dt><a href="https://github.com/mattdesl/dictionary-of-colour-combinations" rel="noopener">A Dictionary of Color Combinations</a></dt><dd>Sanzo Wada, 1930s, as an open dataset. The amber of the points and the taupe come from combination 288.</dd></div>
     </dl>
     <p class="note">The number of set-ups on the encryption page is our own arithmetic from the rotor orders and cable count above.</p>
   </article>

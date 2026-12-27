@@ -8,10 +8,11 @@ const ramp = (from, to, t) => {
   return x * x * (3 - 2 * x);
 };
 
-export function introLevels(t) {
+// calm drops the flicker, for people who asked for less motion.
+export function introLevels(t, calm = false) {
   const lamp = ramp(3, 5.2, t);
   // An old bulb hesitates before it settles.
-  const flicker = t > 3 && t < 4.6 ? 0.82 + 0.18 * Math.sin(t * 23) * Math.sin(t * 9.7) : 1;
+  const flicker = !calm && t > 3 && t < 4.6 ? 0.82 + 0.18 * Math.sin(t * 23) * Math.sin(t * 9.7) : 1;
   return {
     back: ramp(0.5, 2.6, t) * (1 - 0.65 * ramp(3.6, 6, t)),
     haze: ramp(0.3, 2.8, t) * (1 - 0.8 * ramp(3.6, 6.2, t)),

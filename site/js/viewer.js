@@ -55,6 +55,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
   let active = false;
   let frame = 0;
   let last = 0;
+  let freeAspect = 1; // of the part of the stage the menu leaves free
   let flight = null;
   let rotorView = false;
   let spin = null;
@@ -64,7 +65,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
 
   const homeDistance = () => {
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    return Math.max(0.4 / half, 0.29 / (half * camera.aspect));
+    return Math.max(0.4 / half, 0.29 / (half * freeAspect));
   };
 
   function place(view) {
@@ -104,8 +105,8 @@ export function createViewer(stage, pointLayer, { onChange }) {
   function updateIntro(dt) {
     if (!intro) return;
     intro.time = Math.min(INTRO_SECONDS, intro.time + dt * (intro.skipped ? 6 : 1));
-    room.setLevels(introLevels(intro.time));
-    if (!intro.skipped) {
+    room.setLevels(introLevels(intro.time, intro.calm));
+    if (!intro.skipped && !intro.calm) {
       const t = introTravel(intro.time);
       const mix = (from, to) => from + (to - from) * t;
       place({
@@ -126,20 +127,18 @@ export function createViewer(stage, pointLayer, { onChange }) {
     stage.classList.remove('intro');
   }
 
-  function playIntro() {
+  // With reduced motion the page opens with light only and the camera stands still.
+  // Replay intro is an explicit request, so it always plays in full.
+  function playIntro({ requested = false } = {}) {
     rotorView = false;
     machine.set('cover', false);
     machine.setAll(true);
-    if (reducedMotion.matches) {
-      endIntro();
-      place(HOME);
-    } else {
-      flight = null;
-      intro = { time: 0, skipped: false };
-      controls.enabled = false;
-      controls.maxDistance = Infinity;
-      stage.classList.add('intro');
-    }
+    flight = null;
+    intro = { time: 0, skipped: false, calm: reducedMotion.matches && !requested };
+    if (intro.calm) place(HOME);
+    controls.enabled = false;
+    controls.maxDistance = Infinity;
+    stage.classList.add('intro');
     changed();
   }
 
@@ -167,7 +166,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
     const turned = controls.update();
     // Dust hangs still at rest, so an idle page draws nothing.
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
-    if (reducedMotion.matches) dustTime = 0;
+    if (reducedMotion.matches && !(intro && !intro.calm)) dustTime = 0;
     if (dustTime) room.moveDust(dt * Math.min(1, dustTime / 2));
     room.faceCamera(camera);
     renderer.render(scene, camera);
@@ -303,7 +302,10 @@ export function createViewer(stage, pointLayer, { onChange }) {
     const zoom = sized ? currentView().distance / homeDistance() : 1;
     renderer.setSize(width, height);
     camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    // The menu lies over the left edge of the scene; centre the machine in what is left.
+    const covered = parseFloat(getComputedStyle(stage).getPropertyValue('--covered')) || 0;
+    freeAspect = (width - covered) / height;
+    camera.setViewOffset(width, height, -covered / 2, 0, width, height);
     if (!intro) controls.maxDistance = homeDistance() * 1.5;
     place(sized ? { ...currentView(), distance: rotorView ? currentView().distance : homeDistance() * zoom } : HOME);
     sized = true;
