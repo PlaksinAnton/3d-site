@@ -5,20 +5,25 @@
 The stage 2 scene with the full source model, as it came: `before/`. Raw numbers: `docs/measurements/before.json`.
 Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so the numbers are the same.
 
-| | Before | After |
-| --- | --- | --- |
-| Whole download, as served without compression | 16.0 MB | |
-| Whole download, with Brotli | 13.8 MB | |
-| Model file | 13.26 MB | |
-| Page without the model: code, fonts, text | 0.48 MB | 0.26 MB |
-| Texture memory (calculated) | 829 MB | |
-| Draw calls per frame, with shadows and glass | 672 | |
-| Triangles per frame, with shadows and glass | 1,843,000 | |
-| Frame rate on a phone | not measured | |
+| | Before | After, phone | After, computer |
+| --- | --- | --- | --- |
+| Whole download, with Brotli | 13.8 MB | 4.2 MB | 7.9 MB |
+| Model files (machine and outline) | 13.26 MB | 3.72 MB | 7.38 MB |
+| Decoders | 0.07 MB | 0.24 MB | 0.24 MB |
+| Page without the model: code, fonts, text | 0.48 MB | 0.26 MB | 0.26 MB |
+| Texture memory (calculated) | 829 MB | 25 MB | 63 MB |
+| Draw calls per frame while turning | 672 | 41 | 41 |
+| Triangles per frame while turning | 1,843,000 | 150,000 | 255,000 |
+| Draw calls while a part moves, with shadows | 672 | 69 | 69 |
+| Triangles while a part moves, with shadows | 1,843,000 | 292,000 | 499,000 |
+| First text or picture, simulated 10 Mbit/s | not comparable | 0.3 s | 0.3 s |
+| Frame rate | not measured | not measured | not measured |
 
-"After" is filled in once the compressed model is in place.
+"After" was measured on 27 December 2026, raw numbers in `docs/measurements/after.json`. Without compression the version "before" sends 16.0 MB.
 
-- One frame draws the model three times: once for the shadow, once behind the glass, once for the picture. The model itself has 613,000 triangles in 92 meshes.
+- "After" redraws shadows only when a part moves, so a turn costs no shadow pass. "Before" draws them in every frame, so its numbers always include them. The two rows with shadows compare like with like.
+- Texture memory depends on the format the video card reads. The numbers are for the build machine and include the table and the room.
+- "Before": one frame draws the model three times: once for the shadow, once behind the glass, once for the picture. The model itself has 613,000 triangles in 92 meshes.
 - Texture memory is width × height × 4 bytes plus a third for mip levels. It includes the table, room and dust, about 7 MB. Render targets are not counted.
 - In the mock-up the points on the model are tested against every triangle in each frame. With the full model this took 11.5 ms per frame on the build machine, most of a 16.7 ms frame. It belongs to "before" and makes its frame rate worse.
 

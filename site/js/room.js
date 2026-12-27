@@ -242,5 +242,7 @@ export function createRoom(scene, renderer) {
       showFill();
     },
     setEffects(on) { dust.visible = on; },
+    // The reflections exist only on the graphics card and are lost with its context.
+    restore() { scene.environment = createReflections(renderer); },
   };
 }

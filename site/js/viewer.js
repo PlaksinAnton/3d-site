@@ -60,7 +60,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let spin = null;
   let intro = null;
   let dustTime = 0;
-  let partsMoved = false;
+  let modelChanged = false;
   const frameListeners = new Set();
 
   const homeDistance = () => {
@@ -97,7 +97,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       target: from.target.clone().lerp(to.target, t),
       theta: mix(from.theta, to.theta, t),
       phi: mix(from.phi, to.phi, t),
-      distance: mix(from.distance, to.distance, t),
+      // During the intro the distance belongs to the script.
+      distance: intro ? currentView().distance : mix(from.distance, to.distance, t),
     });
     if (flight.progress === 1) flight = null;
   }
@@ -120,6 +121,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
 
   function endIntro() {
     intro = null;
+    // A turn that outlives the intro keeps the distance where the intro left it.
+    if (flight) flight.from.distance = flight.to.distance = currentView().distance;
     room.setLevels(REST_LEVELS);
     controls.maxDistance = homeDistance() * 1.5;
     stage.classList.remove('intro');
@@ -162,12 +165,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     updateFlight(dt);
     if (spin) spin(time);
     const moving = machine.update(reducedMotion.matches ? 10 : dt);
-    // Also once after the last step: that frame is where the parts come to rest.
-    if (moving || partsMoved) {
+    if (machine.moved || modelChanged) {
       renderer.shadowMap.needsUpdate = true;
       room.setFill(machine.now.cover);
     }
-    partsMoved = moving;
+    modelChanged = false;
     const turned = controls.update();
     // Dust hangs still at rest, so an idle page draws nothing.
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
@@ -315,6 +317,14 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     invalidate();
   }).observe(stage);
 
+  // Phones may take the graphics context away from a hidden tab. three.js uploads
+  // the model again by itself; what was rendered once has to be rendered again.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    room.restore();
+    renderer.shadowMap.needsUpdate = true;
+    invalidate();
+  });
+
   const nextFrame = () => new Promise((resolve) => {
     // Hidden tabs get no frames; loading must not hang on that.
     const timer = setTimeout(resolve, 100);
@@ -357,7 +367,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     hits = createHitAreas(root);
     for (const point of points) point.node = root.name === point.on ? root : root.getObjectByName(point.on);
     renderer.shadowMap.needsUpdate = true;
-    partsMoved = true;
+    modelChanged = true;
     changed();
   }
 
