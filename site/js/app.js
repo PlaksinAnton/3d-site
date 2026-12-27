@@ -60,6 +60,7 @@ try {
   const { createViewer } = await import('./viewer.js');
   const caseButton = $('#case-button');
   viewer = createViewer(stage, $('#points'), {
+    onIntro() {},
     onChange({ caseOpen }) {
       caseButton.textContent = caseOpen ? 'Close case' : 'Open case';
       caseButton.dataset.open = caseOpen;
@@ -87,7 +88,8 @@ try {
   }
   setUpMeasuring();
   viewer.setActive(currentPage() === 'machine');
-  await viewer.warmUp();
+  const { createPlaceholder } = await import('./placeholder.js');
+  await viewer.setMachine(createPlaceholder());
   ready = true;
   startIntro();
 } catch (error) {
