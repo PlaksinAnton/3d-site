@@ -385,6 +385,13 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       controls.update();
       renderer.render(scene, camera);
     },
+    stillRotors() {
+      place(ROTOR_VIEW);
+      controls.update();
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/jpeg', 0.92);
+    },
     finishIntro() {
       if (!intro) return;
       place(HOME);

@@ -16,6 +16,15 @@ function texture(width, height, draw) {
   return map;
 }
 
+function contactShadow() {
+  return texture(128, 128, (ctx) => {
+    ctx.shadowColor = 'rgba(0,0,0,.85)';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(24, 24, 80, 80);
+  });
+}
+
 function createTable() {
   const random = seeded(11);
   const map = texture(1024, 1024, (ctx, w, h) => {
@@ -23,7 +32,7 @@ function createTable() {
     for (let p = 0; p < planks; p++) {
       const y = (p * h) / planks;
       const tone = 44 + random() * 16;
-      ctx.fillStyle = `rgb(${tone + 12}, ${tone - 6}, ${tone - 24})`;
+      ctx.fillStyle = `rgb(${tone + 6}, ${tone - 7}, ${tone - 20})`;
       ctx.fillRect(0, y, w, h / planks);
       ctx.save();
       ctx.beginPath();
@@ -46,11 +55,19 @@ function createTable() {
   map.anisotropy = 8;
   const table = new THREE.Mesh(
     new THREE.BoxGeometry(1.7, 0.045, 1.15),
-    new THREE.MeshStandardMaterial({ map, roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.2, roughness: 0.72 }),
   );
   table.name = 'Table';
   table.position.set(0, -0.0225, 0.02);
   table.receiveShadow = true;
+
+  // Soft darkness where the case meets the table: cheap, and it takes the weight.
+  const contact = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.44, 0.52).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false }),
+  );
+  contact.position.set(0, 0.0235, -0.028);
+  table.add(contact);
   return table;
 }
 
@@ -180,7 +197,7 @@ export function createRoom(scene, renderer) {
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
   Object.assign(lamp.shadow.camera, { near: 0.5, far: 2 });
-  lamp.shadow.normalBias = 0.002;
+  lamp.shadow.normalBias = 0.004;
   lamp.shadow.bias = -0.0004;
   lamp.shadow.radius = 5;
 
@@ -199,8 +216,8 @@ export function createRoom(scene, renderer) {
     // Every level is 0..1.
     setLevels({ lamp: lampLevel, back: backLevel, room, dust: dustLevel }) {
       lamp.intensity = 11 * lampLevel;
-      back.intensity = 1.5 * backLevel;
-      backSide.intensity = 0.8 * backLevel;
+      back.intensity = 1.9 * backLevel;
+      backSide.intensity = 1.3 * backLevel;
       backdrop.material.color.setScalar(room);
       scene.environmentIntensity = 0.5 * room;
       dust.material.opacity = dustLevel;
