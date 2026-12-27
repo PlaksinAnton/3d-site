@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node tools/build.mjs",
+    "preview": "npm run build && node tools/preview.mjs",
     "start": "node tools/serve.mjs dist 8080",
     "test": "node --test tools/test-quality.mjs",
     "measure": "node tools/measure.mjs dist / docs/measurements/after.json"
