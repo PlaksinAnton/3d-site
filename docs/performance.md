@@ -7,11 +7,11 @@ Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so 
 
 | | Before | After, phone | After, computer |
 | --- | --- | --- | --- |
-| Whole download, with Brotli | 13.8 MB | 4.4 MB | 8.7 MB |
-| Model files (machine and outline) | 13.26 MB | 3.90 MB | 8.24 MB |
+| Whole download, with Brotli | 13.8 MB | 4.4 MB | 8.5 MB |
+| Model files (machine and outline) | 13.26 MB | 3.87 MB | 7.98 MB |
 | Decoders | 0.07 MB | 0.24 MB | 0.24 MB |
 | Page without the model: code, fonts, text | 0.48 MB | 0.26 MB | 0.26 MB |
-| Texture memory (calculated) | 829 MB | 25 MB | 59 MB |
+| Texture memory (calculated) | 829 MB | 24 MB | 54 MB |
 | Draw calls per frame while turning | 672 | 41 | 41 |
 | Triangles per frame while turning | 1,843,000 | 150,000 | 255,000 |
 | Draw calls while a part moves, with shadows | 672 | 69 | 69 |

@@ -3,9 +3,9 @@
     "bytes": {
       "page": 257485,
       "decoders": 243264,
-      "model": 3901600,
-      "total": 4402349,
-      "totalUnpacked": 5326978
+      "model": 3865320,
+      "total": 4366069,
+      "totalUnpacked": 5290698
     },
     "frame": {
       "calls": 41,
@@ -14,10 +14,10 @@
         "calls": 69,
         "triangles": 291998
       },
-      "textureBytes": 24904027,
+      "textureBytes": 23505899,
       "geometries": 41,
-      "textures": 21,
-      "programs": 11
+      "textures": 20,
+      "programs": 12
     },
     "firstPaint": 300,
     "files": {
@@ -46,16 +46,16 @@
         "unpacked": 166772
       },
       "/assets/enigma-mobile.glb": {
-        "bytes": 3734828,
-        "unpacked": 3734828
-      },
-      "/js/model-parser-S2U6OGZA.js": {
-        "bytes": 42960,
-        "unpacked": 133176
+        "bytes": 3698548,
+        "unpacked": 3698548
       },
       "/js/viewer-WVVU5BGW.js": {
         "bytes": 11665,
         "unpacked": 37695
+      },
+      "/js/model-parser-S2U6OGZA.js": {
+        "bytes": 42960,
+        "unpacked": 133176
       },
       "/js/chunk-457SUKWV.js": {
         "bytes": 130434,
@@ -76,9 +76,9 @@
     "bytes": {
       "page": 257485,
       "decoders": 243264,
-      "model": 8239300,
-      "total": 8740049,
-      "totalUnpacked": 9664678
+      "model": 7977192,
+      "total": 8477941,
+      "totalUnpacked": 9402570
     },
     "frame": {
       "calls": 41,
@@ -87,10 +87,10 @@
         "calls": 69,
         "triangles": 498870
       },
-      "textureBytes": 59244891,
+      "textureBytes": 53652459,
       "geometries": 41,
-      "textures": 21,
-      "programs": 11
+      "textures": 20,
+      "programs": 12
     },
     "firstPaint": 288,
     "files": {
@@ -119,8 +119,8 @@
         "unpacked": 166772
       },
       "/assets/enigma-desktop.glb": {
-        "bytes": 8072528,
-        "unpacked": 8072528
+        "bytes": 7810420,
+        "unpacked": 7810420
       },
       "/js/model-parser-S2U6OGZA.js": {
         "bytes": 42960,
