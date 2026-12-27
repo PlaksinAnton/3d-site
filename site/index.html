@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Enigma</title>
+<meta name="claude:search" content="Website mock-up about the Enigma cipher machine. A full-screen 3D machine on a wooden table in a dark room can be turned, zoomed and opened by tapping points on it. A sidebar leads to short pages on how it is built, how it encrypts, its history and the sources.">
+<meta name="description" content="Turn an Enigma cipher machine in 3D, open its case and see how it worked.">
+<meta name="theme-color" content="#111314">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+</head>
+<body data-page="machine">
+
+<button id="menu-button" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open menu"><span></span><span></span></button>
+<div id="scrim"></div>
+
+<nav id="sidebar" aria-label="Site">
+  <a class="plate" href="#machine">Enigma</a>
+  <ul>
+    <li><a href="#machine">The machine</a></li>
+    <li><a href="#how-its-built">How it’s built</a></li>
+    <li><a href="#how-it-encrypts">How it encrypts</a></li>
+    <li><a href="#history">History &amp; breaking</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+  <div class="tools">
+    <button id="replay-button" type="button">Replay intro</button>
+    <button id="measure-button" type="button">Measure performance</button>
+    <p>Mock-up with a stand-in model</p>
+  </div>
+</nav>
+
+<main>
+  <section data-view="machine" class="machine">
+    <h1 class="visually-hidden">Enigma cipher machine in 3D</h1>
+    <div id="stage" class="intro" tabindex="0" role="group" aria-label="3D model. Drag or use arrow keys to turn it.">
+      <div id="points"></div>
+    </div>
+    <p class="fallback">The 3D model could not start in this browser. The other pages work without it.</p>
+    <div class="bar" role="toolbar" aria-label="Model">
+      <button id="turn-left" type="button" class="icon" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5M4 11h9a6 6 0 0 1 6 6v1"/></svg></button>
+      <button id="case-button" type="button">Close case</button>
+      <button id="reset-button" type="button">Reset view</button>
+      <button id="turn-right" type="button" class="icon" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6 5 5-5 5M20 11h-9a6 6 0 0 0-6 6v1"/></svg></button>
+    </div>
+    <aside id="measure" hidden aria-label="Performance">
+      <h2>Performance</h2>
+      <p>Turns the model once and times every frame. Nothing leaves this device.</p>
+      <dl id="measure-results"></dl>
+      <div class="actions">
+        <button id="measure-run" type="button">Start</button>
+        <button id="measure-close" type="button" class="quiet">Close</button>
+      </div>
+    </aside>
+  </section>
+
+  <article data-view="how-its-built" hidden>
+    <h1 tabindex="-1">How it’s built</h1>
+    <p class="lead">Enigma I is a battery-powered box with a keyboard, a set of lamps and a maze of wiring that changes with every key press. The German Army introduced it in 1930.<a class="ref" href="#sources">Crypto Museum</a></p>
+    <ul class="parts">
+      <li><div><h2>Case</h2><p>Most often oak, with a carrying handle. A flap at the front covers the plugboard and was closed in use.</p></div><button type="button" data-show="flap">Show the front</button></li>
+      <li><div><h2>Keyboard and lamps</h2><p>26 keys and 26 lamps, both in the same three rows. Press a key and the lamp of another letter lights up.</p></div><button type="button" data-show="lid">Show the keys</button></li>
+      <li><div><h2>Rotors</h2><p>Three wired wheels, chosen from a set of five from December 1938. A fixed reflector at the end sends the current back through them.</p></div><button type="button" data-show="rotors">Show the rotors</button></li>
+      <li><div><h2>Plugboard</h2><p>Cables on the front swap letters in pairs. Ten cables was the usual number. The model here carries six.</p></div><button type="button" data-show="flap">Show the plugs</button></li>
+    </ul>
+  </article>
+
+  <article data-view="how-it-encrypts" hidden>
+    <h1 tabindex="-1">How it encrypts</h1>
+    <p class="lead">One key press sends a current on a round trip through the machine. The lamp it reaches is the encrypted letter.<a class="ref" href="#sources">Crypto Museum</a></p>
+    <figure class="path">
+      <div class="track there"><b>Key</b><span>Plugboard</span><span>Right rotor</span><span>Middle rotor</span><span>Left rotor</span></div>
+      <div class="turn">Reflector</div>
+      <div class="track back"><b>Lamp</b><span>Plugboard</span><span>Right rotor</span><span>Middle rotor</span><span>Left rotor</span></div>
+      <figcaption>The way there and the way back. The entry disc between plugboard and rotors is left out.</figcaption>
+    </figure>
+    <div class="facts">
+      <section><h2>The wiring moves</h2><p>The right rotor advances one step with each key press and now and then carries the next one along. The same letter typed twice usually comes out as two different letters.</p></section>
+      <section><h2>The same settings decrypt</h2><p>The reflector joins letters in pairs. If A turns into G, then G turns into A, so the receiver simply types the encrypted text on a machine set the same way.</p></section>
+      <section><h2>A letter never becomes itself</h2><p>The current cannot return the way it came. That looked harmless and became one of the weaknesses codebreakers used.</p></section>
+    </div>
+    <p class="figure"><strong>158,962,555,217,826,360,000</strong> possible starting set-ups: 60 rotor orders × 17,576 rotor positions × 150,738,274,937,250 ways to plug ten cables.</p>
+  </article>
+
+  <article data-view="history" hidden>
+    <h1 tabindex="-1">History &amp; breaking</h1>
+    <p class="lead">Enigma was first broken in Poland, seven years before the war. Bletchley Park built on that work.</p>
+    <ol class="timeline">
+      <li><time>1930</time><p>The German Army introduces Enigma I, the version with a plugboard.<a class="ref" href="#sources">Crypto Museum</a></p></li>
+      <li><time>1932</time><p>Marian Rejewski, one of a group of young mathematicians from Poznań, works out the machine. The first messages are read by Christmas.<a class="ref" href="#sources">British Library</a></p></li>
+      <li><time>1938</time><p>In December two more rotors join the set. The number of possible rotor orders grows from 6 to 60.<a class="ref" href="#sources">Crypto Museum</a></p></li>
+      <li><time>1939</time><p>In July, near Warsaw, the Polish team shares its results and copies of the machine with French and British codebreakers.<a class="ref" href="#sources">British Library</a></p></li>
+      <li><time>1940</time><p>On 18 March the first British Bombe, designed by Alan Turing, arrives at Bletchley Park. An improved one with Gordon Welchman’s diagonal board follows on 8 August.<a class="ref" href="#sources">Crypto Museum</a></p></li>
+    </ol>
+  </article>
+
+  <article data-view="sources" hidden>
+    <h1 tabindex="-1">Sources</h1>
+    <p class="lead">Where the facts and the colours on this site come from.</p>
+    <dl class="sources">
+      <div><dt><a href="https://cryptomuseum.com/crypto/enigma/i" rel="noopener">Enigma I</a></dt><dd>Crypto Museum. Parts, dates, rotor sets, cables.</dd></div>
+      <div><dt><a href="https://cryptomuseum.com/crypto/enigma/working.htm" rel="noopener">Working principle of the Enigma</a></dt><dd>Crypto Museum. Path of the current, reflector, stepping.</dd></div>
+      <div><dt><a href="https://codesandciphers.org.uk/enigma/enigma2.htm" rel="noopener">The components of the Enigma machine</a></dt><dd>Tony Sale, Codes and Ciphers. Rotor motion, plugboard, the reflector’s flaw.</dd></div>
+      <div><dt><a href="https://www.bl.uk/stories/blogs/posts/polish-mathematicians-and-cracking-the-enigma" rel="noopener">Polish mathematicians and cracking the Enigma</a></dt><dd>British Library. 1932 and the meeting of July 1939.</dd></div>
+      <div><dt><a href="https://cryptomuseum.com/crypto/bombe" rel="noopener">Bombe</a></dt><dd>Crypto Museum. The first machines at Bletchley Park.</dd></div>
+      <div><dt><a href="https://github.com/mattdesl/dictionary-of-colour-combinations" rel="noopener">A Dictionary of Color Combinations</a></dt><dd>Sanzo Wada, 1930s, as an open dataset. Combination 288 gives the amber, sepia, taupe and black used here. Ivory Buff and Vandyke Brown come from combinations 190 and 118.</dd></div>
+    </dl>
+    <p class="note">The number of set-ups on the encryption page is our own arithmetic from the rotor orders and cable count above.</p>
+  </article>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
