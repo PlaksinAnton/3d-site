@@ -1,12 +1,12 @@
 # Site structure and agreements
 
-Stage 2: a working mock-up with a stand-in model. No build step, no dependencies to install.
+Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` makes the smaller version in `dist/`.
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `model/` | Source model. Never edited. Work on copies in `site/assets/` (created in stage 3). |
+| `model/` | Source model. Never edited. Work on copies in `site/assets/`. |
 | `docs/3d-notes.md.md` | Main document for optimisation and 3D behaviour. |
 | `site/index.html` | All pages. One document, so the 3D canvas survives navigation. |
 | `site/css/style.css` | Styles. Palette variables are at the top. |
@@ -49,13 +49,14 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 
 Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text: Golos Text. Large areas are near black and neutral. Brown belongs to the wood, amber marks what can be pressed and the current page.
 
-## For stage 3
+## Behaviour to keep
 
 - `app.js` passes the promise of the model to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
 - The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
-- `placePoints()` and `partUnder()` raycast against the whole model. With the real one, use simple invisible boxes.
+- Taps and hidden points are tested against simple boxes (`hit-areas.js`), never against the model's triangles.
+- After a lost graphics context the reflections and shadows are rendered again (`webglcontextrestored` in `viewer.js`).
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.
-- Minify three.js and the site code. Draw calls include the shadow pass.
+- Draw calls include the shadow pass.
 
 ## Open it locally
 

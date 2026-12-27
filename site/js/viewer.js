@@ -97,7 +97,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       target: from.target.clone().lerp(to.target, t),
       theta: mix(from.theta, to.theta, t),
       phi: mix(from.phi, to.phi, t),
-      distance: mix(from.distance, to.distance, t),
+      // During the intro the distance belongs to the script.
+      distance: intro ? currentView().distance : mix(from.distance, to.distance, t),
     });
     if (flight.progress === 1) flight = null;
   }
@@ -120,6 +121,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
 
   function endIntro() {
     intro = null;
+    // A turn that outlives the intro keeps the distance where the intro left it.
+    if (flight) flight.from.distance = flight.to.distance = currentView().distance;
     room.setLevels(REST_LEVELS);
     controls.maxDistance = homeDistance() * 1.5;
     stage.classList.remove('intro');
@@ -313,6 +316,14 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     last = 0;
     invalidate();
   }).observe(stage);
+
+  // Phones may take the graphics context away from a hidden tab. three.js uploads
+  // the model again by itself; what was rendered once has to be rendered again.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    room.restore();
+    renderer.shadowMap.needsUpdate = true;
+    invalidate();
+  });
 
   const nextFrame = () => new Promise((resolve) => {
     // Hidden tabs get no frames; loading must not hang on that.
