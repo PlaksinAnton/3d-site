@@ -6,19 +6,17 @@ const DECODERS = new URL('../vendor/three/libs/basis/', import.meta.url).href;
 // tier: 'mobile' or 'desktop'. onProgress gets { loaded, total } in bytes; total is 0 if unknown.
 // `renderer` may be a promise: it tells which compressed texture formats the video card reads.
 export async function loadMachine({ tier, renderer, onProgress }) {
-  const [bytes, { parseModel }] = await Promise.all([
-    download(new URL(`enigma-${tier}.glb`, ASSETS), 'low', onProgress),
-    import('./model-parser.js'),
-  ]);
-  return parseModel(bytes, await renderer, DECODERS);
+  const bytes = download(new URL(`enigma-${tier}.glb`, ASSETS), 'low', onProgress);
+  bytes.catch(() => {}); // it may fail before the parser is here to notice
+  const { parseModel } = await import('./model-parser.js');
+  return parseModel(bytes, renderer, DECODERS);
 }
 
 // The light silhouette that stands in the dark while the machine is loading. It has no textures.
 export async function loadOutline() {
-  const [bytes, { parseModel }] = await Promise.all([
-    download(new URL('enigma-outline.glb', ASSETS), 'high'),
-    import('./model-parser.js'),
-  ]);
+  const bytes = download(new URL('enigma-outline.glb', ASSETS), 'high');
+  bytes.catch(() => {});
+  const { parseModel } = await import('./model-parser.js');
   return parseModel(bytes);
 }
 
