@@ -14,12 +14,14 @@ Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so 
 | Texture memory (calculated) | 829 MB | 25 MB | 63 MB |
 | Draw calls per frame while turning | 672 | 41 | 41 |
 | Triangles per frame while turning | 1,843,000 | 150,000 | 255,000 |
+| Draw calls while a part moves, with shadows | 672 | 69 | 69 |
+| Triangles while a part moves, with shadows | 1,843,000 | 292,000 | 499,000 |
 | First text or picture, simulated 10 Mbit/s | not comparable | 0.3 s | 0.3 s |
 | Frame rate | not measured | not measured | not measured |
 
 "After" was measured on 27 December 2026, raw numbers in `docs/measurements/after.json`. Without compression the version "before" sends 16.0 MB.
 
-- "After" redraws shadows only when a part moves, so a turn costs no shadow pass. While a part moves, calls and triangles are higher. "Before" draws shadows in every frame.
+- "After" redraws shadows only when a part moves, so a turn costs no shadow pass. "Before" draws them in every frame, so its numbers always include them. The two rows with shadows compare like with like.
 - Texture memory depends on the format the video card reads. The numbers are for the build machine and include the table and the room.
 - "Before": one frame draws the model three times: once for the shadow, once behind the glass, once for the picture. The model itself has 613,000 triangles in 92 meshes.
 - Texture memory is width × height × 4 bytes plus a third for mip levels. It includes the table, room and dust, about 7 MB. Render targets are not counted.
