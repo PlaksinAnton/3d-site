@@ -34,10 +34,17 @@ for (const [name, profile] of Object.entries(PROFILES)) {
     const viewer = window.enigma;
     viewer.finishIntro();
     await new Promise((resolve) => viewer.frameListeners.add(resolve));
+    // The same frame while a part moves, when the shadows are drawn again.
+    const quiet = { ...viewer.renderer.info.render };
+    viewer.renderer.shadowMap.needsUpdate = true;
+    const listeners = [...viewer.frameListeners];
+    listeners.forEach((listener) => viewer.frameListeners.delete(listener));
+    await new Promise((resolve) => { viewer.frameListeners.add(resolve); viewer.turn(0); });
+    const moving = { calls: viewer.renderer.info.render.calls, triangles: viewer.renderer.info.render.triangles };
     viewer.setActive(false);
-    const { calls, triangles, textureBytes } = counters(viewer);
+    const { textureBytes } = counters(viewer);
     const { geometries, textures } = viewer.renderer.info.memory;
-    return { calls, triangles, textureBytes: Math.round(textureBytes), geometries, textures, programs: viewer.renderer.info.programs.length };
+    return { calls: quiet.calls, triangles: quiet.triangles, withShadows: moving, textureBytes: Math.round(textureBytes), geometries, textures, programs: viewer.renderer.info.programs.length };
   }, perf);
   if (shots) {
     await mkdir(path.dirname(shots), { recursive: true });

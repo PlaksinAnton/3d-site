@@ -10,12 +10,16 @@
     "frame": {
       "calls": 41,
       "triangles": 150370,
+      "withShadows": {
+        "calls": 69,
+        "triangles": 291998
+      },
       "textureBytes": 24904027,
       "geometries": 41,
       "textures": 21,
       "programs": 11
     },
-    "firstPaint": 328,
+    "firstPaint": 288,
     "files": {
       "/": {
         "bytes": 3190,
@@ -79,12 +83,16 @@
     "frame": {
       "calls": 41,
       "triangles": 255267,
+      "withShadows": {
+        "calls": 69,
+        "triangles": 498870
+      },
       "textureBytes": 63439195,
       "geometries": 41,
       "textures": 21,
       "programs": 11
     },
-    "firstPaint": 304,
+    "firstPaint": 284,
     "files": {
       "/": {
         "bytes": 3190,
@@ -126,13 +134,13 @@
         "bytes": 130434,
         "unpacked": 579763
       },
-      "/vendor/three/libs/basis/basis_transcoder.wasm": {
-        "bytes": 228704,
-        "unpacked": 527333
-      },
       "/vendor/three/libs/basis/basis_transcoder.js": {
         "bytes": 14560,
         "unpacked": 57529
+      },
+      "/vendor/three/libs/basis/basis_transcoder.wasm": {
+        "bytes": 228704,
+        "unpacked": 527333
       }
     },
     "errors": []
