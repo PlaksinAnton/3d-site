@@ -112,7 +112,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     room.setLevels(introLevels(intro));
     const view = currentView();
     if (intro.placed) intro.zoom = THREE.MathUtils.clamp(intro.zoom * (view.distance / intro.placed), 0.6, 1.4);
-    intro.placed = homeDistance() * introDistance(intro) * intro.zoom;
+    intro.placed = homeDistance() * (intro.calm ? 1 : introDistance(intro)) * intro.zoom;
     place({ ...view, distance: intro.placed });
     if (intro.lamp === LAMP_SECONDS) endIntro();
   }
@@ -127,12 +127,13 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   // `loaded` is a promise: the lamp stays off until it resolves.
-  function playIntro({ loaded = Promise.resolve() } = {}) {
+  // `calm` keeps the camera where it is and changes only the light.
+  function playIntro({ loaded = Promise.resolve(), calm = false } = {}) {
     rotorView = false;
     machine.set('cover', false);
     machine.setAll(true);
     flight = null;
-    const run = { dark: 0, lamp: 0, loaded: false, skipped: false, zoom: 1, placed: 0 };
+    const run = { dark: 0, lamp: 0, loaded: false, skipped: false, calm, zoom: 1, placed: 0 };
     intro = run;
     loaded.then(() => { run.loaded = true; }, () => {}); // a failed download is reported by the caller
     controls.maxDistance = Infinity;
@@ -393,7 +394,6 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       return renderer.domElement.toDataURL('image/jpeg', 0.92);
     },
     finishIntro() {
-      if (!intro) return;
       place(HOME);
       endIntro();
     },

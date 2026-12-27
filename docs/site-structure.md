@@ -53,7 +53,7 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 ## For stage 3
 
 - Swap `createPlaceholder()` for the GLB loader. Pass its promise to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
-- The mock-up plays the intro even when the system asks for less motion, so that it can be reviewed. Before launch add a still version for `prefers-reduced-motion`.
+- The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
 - `placePoints()` and `partUnder()` raycast against the whole model. With the real one, use simple invisible boxes.
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.
 - Minify three.js and the site code. Draw calls include the shadow pass.
