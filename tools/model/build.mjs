@@ -167,6 +167,8 @@ async function buildModel(name, settings) {
   for (const atlas of [...ATLASES, 'Enigma_Cable']) {
     const maps = {};
     for (const kind of ['BaseColor', 'ORM', 'Normal']) {
+      // Squeezed, the fine pores in the relief of the wood turn into dark squares. The colour carries them better.
+      if (atlas === 'Enigma_Wood' && kind === 'Normal') continue;
       let pixels = await readPixels(original[`${atlas}_${kind}`]);
       if (atlas === 'Enigma_Cable') pixels = shrink(pixels, new Uint8Array(pixels.size ** 2).fill(1), settings.size / 4);
       else {
@@ -175,7 +177,7 @@ async function buildModel(name, settings) {
         if (atlas === 'Enigma_Wood' && kind === 'BaseColor') material(atlas).setBaseColorFactor([...balance(pixels, masks[atlas]), 1]);
         if (atlas !== 'Enigma_Wood' && kind === 'ORM') calmMetalShade(pixels);
         if (atlas === 'Enigma_Parts') paintSwatches(pixels, kind);
-        pixels = shrink(pixels, (kind === 'ORM' ? shadingMasks : masks)[atlas], atlas !== 'Enigma_Wood' ? settings.size : { BaseColor: 2048, ORM: 1024, Normal: settings.size }[kind]);
+        pixels = shrink(pixels, (kind === 'ORM' ? shadingMasks : masks)[atlas], atlas !== 'Enigma_Wood' ? settings.size : { BaseColor: 2048, ORM: 1024 }[kind]);
       }
       // The small format has few dark shades and turns the dark brown of the parts purple.
       const quality = settings.precise.includes(`${atlas}_${kind}`) ? 'uastc' : settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]];
@@ -183,7 +185,7 @@ async function buildModel(name, settings) {
     }
     for (const key of atlas === 'Enigma_Parts' ? [atlas, 'Enigma_Plug'] : [atlas]) {
       if (key === 'Enigma_Wood') material(key).setMetallicFactor(0); // the format would leave dark metal squares
-      material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
+      material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal ?? null).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
     }
   }
   const glass = (key, color, roughness) => material(key).setBaseColorFactor(color).setRoughnessFactor(roughness).setMetallicFactor(0).setAlphaMode('BLEND');

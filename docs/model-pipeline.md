@@ -8,12 +8,12 @@ Measured on the files with `node check.mjs`, unless marked otherwise.
 
 | | Source | Phone | Computer | Outline |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 3.73 MB | 8.07 MB | 0.17 MB |
+| File | 13.26 MB | 3.70 MB | 7.81 MB | 0.17 MB |
 | Triangles drawn | 613,190 | 148,516 | 253,413 | 13,762 |
 | Draw commands, model only | 222 | 37 | 37 | 1 |
 | The same with the shadow pass (calculated) | 444 | 65 | 65 | 2 |
-| Textures | 12 | 13 | 13 | 0 |
-| Memory for textures (calculated) | about 820 MB | 10.6 MB | 35 MB | 0 |
+| Textures | 12 | 12 | 12 | 0 |
+| Memory for textures (calculated) | about 820 MB | 9.9 MB | 32 MB | 0 |
 
 Texture memory is calculated for a GPU that reads ETC2 and ASTC. A GPU that turns every texture into a one byte per pixel format needs up to twice as much.
 
@@ -45,11 +45,12 @@ node compare.mjs mobile home,rotors lit    # pictures next to the source, needs 
 
 - **Meshopt, not Draco.** Its decoder is about a tenth of the size and unpacks faster.
 - **ETC1S for most textures, UASTC where it shows.** ETC1S has few dark shades and turned the dark brown of `Enigma_Parts` purple. On the computer its shading map is UASTC too.
-- **Wood colour is stretched to the full range** and the material holds the factors that undo it. Otherwise the 32 steps of ETC1S stain it. Wood is also set to non-metal in the material: the format left dark metal squares on the walls.
+- **Wood colour is stretched to the full range** and the material holds the factors that undo it. Otherwise the 32 steps of ETC1S stain it. Wood is also set to non-metal in the material, so compression noise cannot make it metallic.
+- **No normal map for the wood.** Compressed, its fine pores turned into dark squares on the side walls. The colour map already shows the grain, so it looks slightly softer than the source very close up. UASTC at 1024 on the computer was tried: dark dots stayed and the file grew to 8.14 MB.
 - **Contact dirt is left out of the shading maps.** It lies where parts touch and crept out as torn light patches around the red screw caps.
 - **Wood colour is 2048 on phones too.** It covers most of the picture. Other phone textures are 1024.
 - **No baked light (technique 3).** The lid, flap and cover move and the lamp switches on in the intro, so painted shadows would stay in the wrong place. Contact shading (AO) from the source is kept, it depends little on the lamp.
-- **No new normal maps (technique 2).** The source already has them and the shapes changed by less than 0.1 mm.
+- **No new normal maps (technique 2).** The source maps are kept for paint, parts and cables, and the shapes changed by less than 0.1 mm.
 - **No instancing (technique 4).** Keys, lamps and sockets do not move on their own in this version, so joining them costs fewer commands. The rotors do share one mesh.
 - **One-sided materials.** The source was two-sided, and the dark inside of walls showed at edges as dotted lines.
 - **Rougher wood.** The source was evenly half glossy (0.46 to 0.51), which looked like plastic in cold light. Now around 0.6. Raising the contrast of the grain as well was tried and dropped: it made light spots on the open front in cold light.
