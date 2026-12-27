@@ -37,11 +37,11 @@ function woodTexture() {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const texture = canvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#6b4220';
+    ctx.fillStyle = '#5a3519';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 420; i++) {
       const y = random() * h;
-      ctx.strokeStyle = random() > 0.5 ? 'rgba(35,18,6,.22)' : 'rgba(176,116,58,.16)';
+      ctx.strokeStyle = random() > 0.5 ? 'rgba(35,18,6,.22)' : 'rgba(150,96,46,.12)';
       ctx.lineWidth = 0.5 + random() * 2;
       ctx.beginPath();
       ctx.moveTo(0, y);
@@ -57,10 +57,10 @@ function createMaterials() {
   const standard = (name, options) => Object.assign(new THREE.MeshStandardMaterial(options), { name });
   return {
     wood: standard('Enigma_Wood', { map: woodTexture(), roughness: 0.5 }),
-    paint: standard('Enigma_Paint', { color: 0x1b1a18, roughness: 0.55, metalness: 0.35 }),
+    paint: standard('Enigma_Paint', { color: 0x12110f, roughness: 0.6, metalness: 0.2 }),
     parts: standard('Enigma_Parts', { color: 0x0f0e0d, roughness: 0.35, metalness: 0.2 }),
     metal: standard('Metal_Plain', { color: 0xa39c8e, roughness: 0.32, metalness: 0.95 }),
-    white: standard('Paint_White', { color: 0xd8cfb8, roughness: 0.6 }),
+    paper: standard('Paper', { color: 0x7d6a48, roughness: 0.9 }),
     glass: standard('Glass_Bulb', { color: 0xf3d9a0, roughness: 0.12, transparent: true, opacity: 0.75 }),
     // Cables fade out before the flap closes, so they do not share a material with fixed parts.
     cable: standard('Enigma_Cable', { color: 0x2b1a10, roughness: 0.7, transparent: true }),
@@ -113,7 +113,7 @@ export function createPlaceholder() {
   box(lid, mat.wood, [0.136, 0, 0], [0.145, 0.037, 0.347]);
   box(lid, mat.wood, [-0.136, 0, 0.338], [0.136, 0.037, 0.347]);
   box(lid, mat.wood, [-0.136, 0, 0], [0.136, 0.037, 0.008]);
-  box(lid, mat.white, [-0.06, 0.0355, 0.12], [0.06, 0.037, 0.24]);
+  box(lid, mat.paper, [-0.05, 0.0362, 0.14], [0.05, 0.037, 0.215]);
   for (const x of [-0.09, 0.09]) box(lid, mat.metal, [x - 0.01, 0.003, 0.347], [x + 0.01, 0.027, 0.35]);
 
   const flap = group('Case_Flap', [0, 0, 0.17]);
@@ -191,7 +191,7 @@ export function createPlaceholder() {
     for (let i = 0; i < 26; i++) {
       ctx.save();
       ctx.translate((i + 0.5) * 80, h / 2);
-      ctx.rotate(Math.PI / 2);
+      ctx.rotate(-Math.PI / 2);
       ctx.fillText(String(i + 1).padStart(2, '0'), 0, 0);
       ctx.restore();
     }
@@ -237,7 +237,7 @@ export function createPlaceholder() {
     for (const { letter, x, lampZ } of LETTERS) {
       const px = ((x + 0.116) / 0.232) * w;
       const py = ((lampZ + 0.01) / 0.06) * h;
-      ctx.fillStyle = '#b9a77c';
+      ctx.fillStyle = '#8f7f5a';
       ctx.beginPath();
       ctx.arc(px, py, 62, 0, Math.PI * 2);
       ctx.fill();

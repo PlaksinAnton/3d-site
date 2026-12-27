@@ -22,8 +22,8 @@ function createTable() {
     const planks = 7;
     for (let p = 0; p < planks; p++) {
       const y = (p * h) / planks;
-      const tone = 60 + random() * 22;
-      ctx.fillStyle = `rgb(${tone + 18}, ${tone - 8}, ${tone - 34})`;
+      const tone = 44 + random() * 16;
+      ctx.fillStyle = `rgb(${tone + 12}, ${tone - 6}, ${tone - 24})`;
       ctx.fillRect(0, y, w, h / planks);
       ctx.save();
       ctx.beginPath();
@@ -31,7 +31,7 @@ function createTable() {
       ctx.clip();
       for (let i = 0; i < 90; i++) {
         const gy = y + random() * (h / planks);
-        ctx.strokeStyle = random() > 0.35 ? 'rgba(20,10,4,.28)' : 'rgba(170,120,70,.12)';
+        ctx.strokeStyle = random() > 0.35 ? 'rgba(16,8,3,.2)' : 'rgba(150,104,62,.07)';
         ctx.lineWidth = 0.5 + random() * 2.2;
         ctx.beginPath();
         ctx.moveTo(0, gy);
@@ -59,19 +59,19 @@ function createBackdrop() {
   const random = seeded(23);
   const small = Object.assign(document.createElement('canvas'), { width: 512, height: 256 });
   const ctx = small.getContext('2d');
-  ctx.fillStyle = '#17100a';
+  ctx.fillStyle = '#2a1c10';
   ctx.fillRect(0, 0, 512, 256);
   for (let y = 40; y < 200; y += 14) {
-    ctx.fillStyle = random() > 0.5 ? '#20150c' : '#120c07';
+    ctx.fillStyle = random() > 0.5 ? '#3a2615' : '#1d130a';
     ctx.fillRect(0, y, 512, 12);
   }
   for (let x = 12; x < 512; x += 64) {
-    ctx.fillStyle = '#2e1e11';
+    ctx.fillStyle = '#5a3b20';
     ctx.fillRect(x + random() * 14, 30, 13, 180);
-    ctx.fillStyle = '#080503';
+    ctx.fillStyle = '#0a0603';
     ctx.fillRect(x + 27, 30, 8, 180);
   }
-  ctx.fillStyle = '#2a1b0f';
+  ctx.fillStyle = '#4d3219';
   ctx.fillRect(0, 36, 512, 12);
   for (const [x, y, radius, alpha] of [[150, 96, 70, 0.5], [392, 104, 54, 0.34]]) {
     const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -115,17 +115,22 @@ function softDot(stops) {
 function createDust() {
   const random = seeded(5);
   const positions = new Float32Array(DUST_COUNT * 3);
+  const colors = new Float32Array(DUST_COUNT * 3);
   const drift = [];
+  // Thickest near the lamp's cone, thinning out, so it reads as dust and not as stars.
+  const spread = () => (random() + random() + random() - 1.5) * 0.75;
   for (let i = 0; i < DUST_COUNT; i++) {
-    positions[i * 3] = (random() - 0.5) * 1.3;
+    positions[i * 3] = spread();
     positions[i * 3 + 1] = 0.02 + random() * 0.75;
-    positions[i * 3 + 2] = (random() - 0.5) * 1.3;
+    positions[i * 3 + 2] = spread();
+    colors.fill(0.12 + 0.88 * random() ** 3, i * 3, i * 3 + 3);
     drift.push([random() * 6.28, 0.004 + random() * 0.012, 0.3 + random() * 0.7]);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   const dust = new THREE.Points(geometry, new THREE.PointsMaterial({
-    map: softDot([[0, 1], [0.4, 0.5], [1, 0]]), color: 0xffcf8a, size: 0.006,
+    map: softDot([[0, 1], [0.4, 0.5], [1, 0]]), color: 0xffcf8a, size: 0.012, vertexColors: true,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   dust.frustumCulled = false;
@@ -145,7 +150,7 @@ function createDust() {
 }
 
 export function createRoom(scene) {
-  const lamp = new THREE.SpotLight(0xffd29a, 0, 3.2, 0.5, 0.9, 1.6);
+  const lamp = new THREE.SpotLight(0xffd29a, 0, 3.2, 0.42, 1, 1.6);
   lamp.position.set(0.22, 1.25, 0.34);
   lamp.target.position.set(0, 0.04, 0.02);
   lamp.castShadow = true;
@@ -156,7 +161,7 @@ export function createRoom(scene) {
   lamp.shadow.radius = 5;
 
   const back = new THREE.DirectionalLight(0xf9a743, 0);
-  back.position.set(-0.45, 0.55, -1);
+  back.position.set(-0.5, 0.3, -1);
 
   // Lit air behind the machine: its outline reads against this glow.
   const haze = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -174,11 +179,11 @@ export function createRoom(scene) {
     moveDust: dust.userData.move,
     // Every level is 0..1.
     setLevels({ lamp: lampLevel, back: backLevel, haze: hazeLevel, room, dust: dustLevel }) {
-      lamp.intensity = 17 * lampLevel;
-      back.intensity = 6 * backLevel;
+      lamp.intensity = 11 * lampLevel;
+      back.intensity = 3.2 * backLevel;
       haze.material.opacity = hazeLevel;
       backdrop.material.color.setScalar(room);
-      scene.environmentIntensity = 0.02 * backLevel + 0.3 * room;
+      scene.environmentIntensity = 0.02 * backLevel + 0.13 * room;
       dust.material.opacity = dustLevel;
     },
     // The glow always stays on the far side of the machine.

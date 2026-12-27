@@ -8,15 +8,15 @@ import { createRoom } from './room.js';
 import { INTRO_SECONDS, REST_LEVELS, introLevels, introTravel } from './intro.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const HOME = { target: new THREE.Vector3(0, 0.135, 0.01), theta: 0.5, phi: 1.08 };
-const INTRO_START = { theta: -0.35, phi: 1.4, distance: 2.1 }; // distance is a multiple of the home distance
+const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.08 };
+const INTRO_START = { theta: -0.35, phi: 1.4, distance: 1.6 }; // distance is a multiple of the home distance
 const DUST_SETTLES = 4; // seconds the dust keeps drifting after the last movement
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
 // Points on the model: node they follow, place on that node, and what a tap does.
 const POINTS = [
-  { id: 'lid', node: 'Case_Lid', at: [0, 0.02, 0.347], open: 'Open lid', close: 'Close lid' },
-  { id: 'flap', node: 'Case_Flap', at: [0, 0.1, 0], open: 'Open front', close: 'Close front' },
+  { id: 'lid', node: 'Case_Lid', at: [0.06, 0, 0.349], open: 'Open lid', close: 'Close lid' },
+  { id: 'flap', node: 'Case_Flap', at: [-0.08, 0.055, 0.001], open: 'Open front', close: 'Close front' },
   { id: 'cover', node: 'Cover', at: [-0.085, 0.003, 0.13], open: 'Lift cover', close: 'Lower cover', when: (now) => now.lid > 0.6 },
   { id: 'rotors', node: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
@@ -28,7 +28,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.1;
   stage.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -64,7 +64,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
 
   const homeDistance = () => {
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    return Math.max(0.27 / half, 0.215 / (half * camera.aspect));
+    return Math.max(0.4 / half, 0.29 / (half * camera.aspect));
   };
 
   function place(view) {
@@ -341,6 +341,13 @@ export function createViewer(stage, pointLayer, { onChange }) {
     machine,
     turn,
     frameListeners,
+    // Read-only helpers for browser tests.
+    cameraAngle: () => new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)),
+    screenPoint(name, at) {
+      const point = model.getObjectByName(name).localToWorld(new THREE.Vector3(...at)).project(camera);
+      const box = stage.getBoundingClientRect();
+      return [box.left + (point.x * 0.5 + 0.5) * box.width, box.top + (-point.y * 0.5 + 0.5) * box.height];
+    },
     setActive(on) {
       active = on;
       last = 0;
@@ -365,7 +372,13 @@ export function createViewer(stage, pointLayer, { onChange }) {
     // One even turn, used by the performance test. Resolves when it is over or cancelled.
     spinOnce(seconds) {
       return new Promise((resolve) => {
-        const view = currentView();
+        // Always the same picture: open case, home view. Otherwise two runs cannot be compared.
+        machine.set('cover', false);
+        machine.setAll(true);
+        rotorView = false;
+        flight = null;
+        changed();
+        const view = { ...HOME, distance: homeDistance() };
         let start = 0;
         spin = (time) => {
           start ||= time;
