@@ -184,7 +184,7 @@ async function buildModel(name, settings) {
       maps[kind] = texture(`${atlas}_${kind}`, pixels, { srgb: kind === 'BaseColor', quality });
     }
     for (const key of atlas === 'Enigma_Parts' ? [atlas, 'Enigma_Plug'] : [atlas]) {
-      if (key === 'Enigma_Wood') material(key).setMetallicFactor(0); // the format would leave dark metal squares
+      if (key === 'Enigma_Wood') material(key).setMetallicFactor(0); // so compression noise cannot make it metallic
       material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal ?? null).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
     }
   }
