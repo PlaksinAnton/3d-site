@@ -3,9 +3,9 @@
     "bytes": {
       "page": 257485,
       "decoders": 243264,
-      "model": 3717504,
-      "total": 4218253,
-      "totalUnpacked": 5142882
+      "model": 3901600,
+      "total": 4402349,
+      "totalUnpacked": 5326978
     },
     "frame": {
       "calls": 41,
@@ -19,7 +19,7 @@
       "textures": 21,
       "programs": 11
     },
-    "firstPaint": 308,
+    "firstPaint": 300,
     "files": {
       "/": {
         "bytes": 3192,
@@ -33,21 +33,21 @@
         "bytes": 40248,
         "unpacked": 40248
       },
-      "/js/app-N7QCAID6.js": {
-        "bytes": 2531,
-        "unpacked": 6095
-      },
       "/css/style-CFONX6QX.css": {
         "bytes": 3063,
         "unpacked": 10533
+      },
+      "/js/app-N7QCAID6.js": {
+        "bytes": 2531,
+        "unpacked": 6095
       },
       "/assets/enigma-outline.glb": {
         "bytes": 166772,
         "unpacked": 166772
       },
       "/assets/enigma-mobile.glb": {
-        "bytes": 3550732,
-        "unpacked": 3550732
+        "bytes": 3734828,
+        "unpacked": 3734828
       },
       "/js/model-parser-S2U6OGZA.js": {
         "bytes": 42960,
@@ -76,9 +76,9 @@
     "bytes": {
       "page": 257485,
       "decoders": 243264,
-      "model": 7376336,
-      "total": 7877085,
-      "totalUnpacked": 8801714
+      "model": 8239300,
+      "total": 8740049,
+      "totalUnpacked": 9664678
     },
     "frame": {
       "calls": 41,
@@ -87,12 +87,12 @@
         "calls": 69,
         "triangles": 498870
       },
-      "textureBytes": 63439195,
+      "textureBytes": 59244891,
       "geometries": 41,
       "textures": 21,
       "programs": 11
     },
-    "firstPaint": 300,
+    "firstPaint": 288,
     "files": {
       "/": {
         "bytes": 3192,
@@ -102,13 +102,13 @@
         "bytes": 23392,
         "unpacked": 23392
       },
-      "/css/style-CFONX6QX.css": {
-        "bytes": 3063,
-        "unpacked": 10533
-      },
       "/fonts/golos-text-latin-wght-normal.woff2": {
         "bytes": 40248,
         "unpacked": 40248
+      },
+      "/css/style-CFONX6QX.css": {
+        "bytes": 3063,
+        "unpacked": 10533
       },
       "/js/app-N7QCAID6.js": {
         "bytes": 2531,
@@ -119,8 +119,8 @@
         "unpacked": 166772
       },
       "/assets/enigma-desktop.glb": {
-        "bytes": 7209564,
-        "unpacked": 7209564
+        "bytes": 8072528,
+        "unpacked": 8072528
       },
       "/js/model-parser-S2U6OGZA.js": {
         "bytes": 42960,
