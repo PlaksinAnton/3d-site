@@ -20,6 +20,12 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 | `site/js/intro.js` | Timeline of the arrival from the dark. |
 | `site/js/placeholder.js` | Stand-in model. Replaced by the GLB in stage 3. |
 | `site/js/perf.js` | Local performance test: one six-second turn from the home view. |
+| `site/js/model-loader.js`, `model-parser.js` | Download the GLB files and unpack them (Meshopt, KTX2). |
+| `site/js/quality.js` | Starting quality for the device; lowers it when frames stay slow. |
+| `site/assets/` | Compressed models (`enigma-mobile`, `-desktop`, `-outline`) and the picture for browsers without WebGL. |
+| `before/` | Frozen version with the full source model, for comparison only. |
+| `tools/` | Build, local server, measuring, tests. |
+| `docs/stage3-checklist.md`, `docs/performance.md` | Every point of the notes with its status; numbers before and after. |
 | `site/vendor/three/` | three.js 0.187.0, unmodified. |
 
 ## Model contract
@@ -58,5 +64,7 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 cd site
 python -m http.server 8080      # or: npx http-server -p 8080
 ```
+
+Faster version, with compression and caching: `npm install`, `npm run build`, `npm start`. It serves `dist/`, which is also what to put online.
 
 Open `http://localhost:8080`. From a phone in the same Tailscale network: `http://<computer's Tailscale IP>:8080`.

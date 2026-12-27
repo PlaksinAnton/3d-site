@@ -4,10 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Enigma</title>
-<meta name="claude:search" content="Website mock-up about the Enigma cipher machine. A full-screen 3D machine on a wooden table in a dark room can be turned, zoomed and opened by tapping points on it. A sidebar leads to short pages on how it is built, how it encrypts, its history and the sources.">
+<meta name="claude:search" content="Website about the Enigma cipher machine. A full-screen 3D machine on a wooden table in a dark room can be turned, zoomed and opened by tapping points on it. A sidebar leads to short pages on how it is built, how it encrypts, its history and the sources.">
 <meta name="description" content="Turn an Enigma cipher machine in 3D, open its case and see how it worked.">
 <meta name="theme-color" content="#0d0b09">
+<link rel="preload" href="fonts/cutive-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<noscript><style>#stage, #skip-button, .bar, .tools, .parts button { display: none !important; } .fallback { display: grid !important; } [data-view][hidden] { display: block !important; }</style></noscript>
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
 <body data-page="machine">
@@ -25,17 +28,22 @@
   <div class="tools">
     <button id="replay-button" type="button">Replay intro</button>
     <button id="measure-button" type="button">Measure performance</button>
-    <p>Mock-up with a stand-in model</p>
+    <p>A study project</p>
   </div>
 </nav>
 
 <main>
   <section data-view="machine" class="machine">
     <h1 class="visually-hidden">Enigma cipher machine in 3D</h1>
+    <p class="visually-hidden">Enigma I, the cipher machine of the German Army from 1930. An interactive 3D model: turn it, open the wooden case, lift the cover and look at the three rotors, the keys, the lamps and the plugboard cables.</p>
     <div id="stage" class="intro" tabindex="0" role="group" aria-label="3D model. Drag or use arrow keys to turn it.">
       <div id="points"></div>
     </div>
-    <p class="fallback">The 3D model could not start in this browser. The other pages work without it.</p>
+    <figure class="fallback">
+      <img src="assets/enigma.webp" width="1200" height="800" loading="lazy" alt="Enigma machine in an open wooden case: rotors, lamps, keys and cables on the front">
+      <figcaption>The 3D model could not start in this browser. The other pages work without it.</figcaption>
+    </figure>
+    <button id="skip-button" type="button">Skip intro</button>
     <div class="bar" role="toolbar" aria-label="Model">
       <button id="turn-left" type="button" class="icon" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5M4 11h9a6 6 0 0 1 6 6v1"/></svg></button>
       <button id="case-button" type="button">Close case</button>

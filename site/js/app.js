@@ -1,3 +1,6 @@
+import { loadMachine, loadOutline } from './model-loader.js';
+import { pickQuality, watchQuality } from './quality.js';
+
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
 const $ = (selector) => document.querySelector(selector);
 const stage = $('#stage');
@@ -6,7 +9,8 @@ const menuButton = $('#menu-button');
 const narrow = matchMedia('(max-width: 899px)');
 let viewer = null;
 let introPlayed = false;
-let ready = false;
+let machineReady = null; // promise of the model standing on the table
+let shownBytes = 0; // share of the model that has arrived, 0..1
 
 // Menu
 function setMenu(open) {
@@ -43,61 +47,135 @@ function showPage(moveFocus = true) {
   window.scrollTo(0, 0);
   if (moveFocus && page !== 'machine') heading.focus({ preventScroll: true });
   viewer?.setActive(page === 'machine');
-  startIntro();
+  if (page === 'machine') start3D().then(startIntro);
 }
 
 function startIntro() {
-  if (!ready || introPlayed || currentPage() !== 'machine') return;
+  if (!viewer || introPlayed || currentPage() !== 'machine') return;
   introPlayed = true;
-  viewer.playIntro(); // stage 3: pass { loaded } with the promise of the real model
+  viewer.playIntro({ loaded: machineReady });
+  if (skipped) viewer.skipIntro(); // pressed before the 3D code was here
 }
 
-window.addEventListener('hashchange', () => showPage());
-showPage(false);
+// 3D. Starts at once on the machine page. On a text page it waits until the page is done and the
+// browser is idle, and with data saving on until the machine page is opened.
+let started = null;
+const start3D = () => (started ??= set3DUp().catch(giveUp3D));
 
-// 3D
-try {
+function giveUp3D(error) {
+  console.error(error);
+  viewer?.setActive(false);
+  document.body.classList.add('no-3d');
+}
+
+async function set3DUp() {
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL 2 is not available');
+  const quality = pickQuality();
+  let watch = null;
+
+  // The files start downloading before the 3D code is here.
+  let giveRenderer;
+  const renderer = new Promise((resolve) => { giveRenderer = resolve; });
+  const outlineFile = loadOutline();
+  const machineFile = loadMachine({ tier: quality.tier, renderer, onProgress: showProgress });
+  outlineFile.catch(() => {}); // both are handled below, once the viewer exists
+  machineFile.catch(() => {});
+
   const { createViewer } = await import('./viewer.js');
   const caseButton = $('#case-button');
   viewer = createViewer(stage, $('#points'), {
-    onIntro() {},
+    onIntro(playing) {
+      watch?.pause(playing);
+      if (playing && !skipped) skipButton.textContent = 'Skip intro';
+      if (!playing && document.activeElement === skipButton) stage.focus();
+    },
     onChange({ caseOpen }) {
       caseButton.textContent = caseOpen ? 'Close case' : 'Open case';
       caseButton.dataset.open = caseOpen;
     },
   });
   window.enigma = viewer; // for the console and browser tests
+  viewer.setQuality(quality);
+  giveRenderer(viewer.renderer);
+  watch = watchQuality(viewer, quality);
+  watch.pause(true); // until the first intro is over
+
+  const outlineReady = outlineFile.then((root) => viewer.setOutline(root)).catch((error) => console.warn('No outline:', error));
+  machineReady = machineFile.then((root) => viewer.setMachine(root)).then(() => {
+    shownBytes = 1;
+    performance.mark('model-ready');
+  });
+  machineReady.catch(giveUp3D);
+
   caseButton.addEventListener('click', () => viewer.setCaseOpen(caseButton.dataset.open !== 'true'));
   $('#turn-left').addEventListener('click', () => viewer.turn(-Math.PI / 4));
   $('#turn-right').addEventListener('click', () => viewer.turn(Math.PI / 4));
   $('#reset-button').addEventListener('click', () => viewer.resetView());
-  $('#replay-button').addEventListener('click', () => {
-    introPlayed = true;
-    location.hash = '#machine';
-    setMenu(false);
-    viewer.playIntro();
-  });
-  for (const button of document.querySelectorAll('[data-show]')) {
-    button.addEventListener('click', () => {
-      introPlayed = true;
-      viewer.finishIntro();
-      location.hash = '#machine';
-      if (button.dataset.show === 'rotors') viewer.lookAtRotors();
-      else viewer.showPart(button.dataset.show);
-    });
-  }
-  setUpMeasuring();
+  setUpMeasuring(watch);
   viewer.setActive(currentPage() === 'machine');
-  const { createPlaceholder } = await import('./placeholder.js');
-  await viewer.setMachine(createPlaceholder());
-  ready = true;
-  startIntro();
-} catch (error) {
-  console.error(error);
-  document.body.classList.add('no-3d');
+  await Promise.race([outlineReady, machineReady]); // the walk begins when there is something to see
 }
 
-function setUpMeasuring() {
+// Ends the intro at once and waits for the model if it is still on its way.
+async function skipToMachine() {
+  location.hash = '#machine';
+  setMenu(false);
+  await start3D();
+  if (!viewer) return false;
+  introPlayed = true;
+  viewer.playIntro({ loaded: machineReady });
+  viewer.skipIntro();
+  showSkipped();
+  try {
+    await machineReady;
+  } catch {
+    return false;
+  }
+  viewer.finishIntro();
+  return true;
+}
+
+// Intro button. Before the model is here there is nothing to skip to, so it shows the progress.
+const skipButton = $('#skip-button');
+let skipped = false;
+function showSkipped() {
+  skipped = true;
+  showProgress();
+}
+function showProgress({ loaded, total } = {}) {
+  if (total) shownBytes = loaded / total;
+  if (skipped && shownBytes < 1) skipButton.textContent = shownBytes ? `Loading ${Math.floor(shownBytes * 100)}%` : 'Loading…';
+}
+skipButton.addEventListener('click', () => {
+  viewer?.skipIntro();
+  showSkipped();
+});
+
+$('#replay-button').addEventListener('click', async () => {
+  location.hash = '#machine';
+  setMenu(false);
+  await start3D();
+  introPlayed = true;
+  skipped = false;
+  viewer?.playIntro({ loaded: machineReady });
+});
+for (const button of document.querySelectorAll('[data-show]')) {
+  button.addEventListener('click', async () => {
+    if (!await skipToMachine()) return;
+    if (button.dataset.show === 'rotors') viewer.lookAtRotors();
+    else viewer.showPart(button.dataset.show);
+  });
+}
+
+window.addEventListener('hashchange', () => showPage());
+showPage(false);
+if (currentPage() !== 'machine' && !navigator.connection?.saveData) {
+  const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 1000));
+  if (document.readyState === 'complete') idle(start3D);
+  else window.addEventListener('load', () => idle(start3D), { once: true });
+}
+
+function setUpMeasuring(watch) {
   const dialog = $('#measure');
   const run = $('#measure-run');
   const list = $('#measure-results');
@@ -109,12 +187,13 @@ function setUpMeasuring() {
   });
   $('#measure-close').addEventListener('click', () => { dialog.hidden = true; });
   run.addEventListener('click', async () => {
-    introPlayed = true;
-    viewer.finishIntro();
     run.disabled = true;
     run.textContent = 'Measuring…';
+    if (!await skipToMachine()) return;
+    watch.pause(true); // the quality must not change halfway
     const { measure } = await import('./perf.js');
     const rows = await measure(viewer);
+    watch.pause(false);
     list.replaceChildren(...rows.map(([name, value]) => {
       const row = document.createElement('div');
       row.append(

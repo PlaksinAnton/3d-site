@@ -33,7 +33,7 @@ export function counters(viewer) {
   const { calls, triangles } = viewer.renderer.info.render;
   const fileBytes = [performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')]
     .reduce((sum, entry) => sum + (entry?.encodedBodySize || 0), 0);
-  let scene = viewer.machine.lid;
+  let scene = viewer.machine.nodes?.lid ?? viewer.machine.lid; // the second form is for before/
   while (scene.parent) scene = scene.parent;
   return {
     calls,

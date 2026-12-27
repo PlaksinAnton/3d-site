@@ -7,7 +7,7 @@ const DECODERS = new URL('../vendor/three/libs/basis/', import.meta.url).href;
 // `renderer` may be a promise: it tells which compressed texture formats the video card reads.
 export async function loadMachine({ tier, renderer, onProgress }) {
   const [bytes, { parseModel }] = await Promise.all([
-    download(new URL(`enigma-${tier}.glb`, ASSETS), onProgress),
+    download(new URL(`enigma-${tier}.glb`, ASSETS), 'low', onProgress),
     import('./model-parser.js'),
   ]);
   return parseModel(bytes, await renderer, DECODERS);
@@ -16,14 +16,14 @@ export async function loadMachine({ tier, renderer, onProgress }) {
 // The light silhouette that stands in the dark while the machine is loading. It has no textures.
 export async function loadOutline() {
   const [bytes, { parseModel }] = await Promise.all([
-    download(new URL('enigma-outline.glb', ASSETS)),
+    download(new URL('enigma-outline.glb', ASSETS), 'high'),
     import('./model-parser.js'),
   ]);
   return parseModel(bytes);
 }
 
-async function download(url, onProgress) {
-  const response = await fetch(url);
+async function download(url, priority, onProgress) {
+  const response = await fetch(url, { priority });
   if (!response.ok) throw new Error(`${url.pathname}: ${response.status}`);
   if (!onProgress || !response.body) return response.arrayBuffer();
   // With compression on the way, Content-Length counts other bytes than the ones that arrive here.
