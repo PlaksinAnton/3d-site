@@ -15,7 +15,7 @@ const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25
 
 // Points on the model: node they follow, place on that node, and what a tap does.
 const POINTS = [
-  { id: 'lid', node: 'Case_Lid', at: [0.06, 0, 0.349], open: 'Open lid', close: 'Close lid' },
+  { id: 'lid', node: 'Case_Lid', at: [0.06, 0, 0.349], atClosed: [0, 0.047, 0.17], open: 'Open lid', close: 'Close lid' },
   { id: 'flap', node: 'Case_Flap', at: [-0.08, 0.055, 0.001], open: 'Open front', close: 'Close front' },
   { id: 'cover', node: 'Cover', at: [-0.085, 0.003, 0.13], open: 'Lift cover', close: 'Lower cover', when: (now) => now.lid > 0.6 },
   { id: 'rotors', node: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
@@ -190,18 +190,18 @@ export function createViewer(stage, pointLayer, { onChange }) {
     button.addEventListener('click', () => {
       if (performance.now() - lastPointerUp > 500) activate(point.id);
     });
-    return { ...point, button, node: model.name === point.node ? model : model.getObjectByName(point.node), at: new THREE.Vector3(...point.at) };
+    return { ...point, button, node: model.name === point.node ? model : model.getObjectByName(point.node), at: new THREE.Vector3(...point.at), atClosed: new THREE.Vector3(...(point.atClosed ?? point.at)) };
   });
   let lastPointerUp = -Infinity;
   window.addEventListener('pointerup', () => { lastPointerUp = performance.now(); }, true);
 
   function placePoints() {
     const { clientWidth: width, clientHeight: height } = stage;
-    for (const { button, node, at, when } of points) {
+    for (const { id, button, node, at, atClosed, when } of points) {
       const shown = !when || when(machine.now);
       button.hidden = !shown;
       if (!shown) continue;
-      const position = node.localToWorld(at.clone());
+      const position = node.localToWorld(atClosed.clone().lerp(at, machine.now[id] ?? 1));
       const distance = position.distanceTo(camera.position);
       raycaster.set(camera.position, position.clone().sub(camera.position).normalize());
       const hit = raycaster.intersectObject(model, true)[0];
