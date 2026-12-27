@@ -17,9 +17,9 @@ const only = process.argv[2]; // build one file: mobile, desktop or outline
 
 const VARIANTS = {
   // error: allowed distance from the source surface, in mm
-  // wood: size of the wood colour, the largest surface on the screen
-  mobile: { size: 1024, wood: 2048, error: 0.085, color: 190, orm: 128, normal: 160, label: 200, uvBits: 13 },
-  desktop: { size: 2048, wood: 2048, error: 0.04, color: 200, orm: 160, normal: 200, label: 200, uvBits: 14 },
+  // precise: textures kept in the larger, more exact format
+  mobile: { size: 1024, error: 0.085, precise: ['Enigma_Parts_BaseColor'], color: 255, orm: 128, normal: 160, label: 200, uvBits: 13 },
+  desktop: { size: 2048, error: 0.04, precise: ['Enigma_Parts_BaseColor', 'Enigma_Parts_ORM'], color: 255, orm: 160, normal: 200, label: 200, uvBits: 14 },
 };
 
 // Parts that are thin, round or deep inside take more.
@@ -64,14 +64,35 @@ function ringTurnOf(name) {
   return turn * STEP;
 }
 
+const original = Object.fromEntries(source.document.getRoot().listTextures().map((t) => [t.getName(), t.getImage()]));
 const ATLASES = ['Enigma_Wood', 'Enigma_Paint', 'Enigma_Parts'];
 const masks = Object.fromEntries(ATLASES.map((name) => [name, coverage(solid.filter((part) => part.material === name), 4096)]));
 const swatches = placeSwatches(masks.Enigma_Parts);
+const shadingMasks = {}; // for shading and metal only: some brass that is in view is as dark as the contacts
+for (const name of ATLASES) shadingMasks[name] = skipContacts(masks[name].slice(), await readPixels(original[`${name}_ORM`]));
 for (const part of solid) if (PLAIN[part.material]) {
   part.source = part.material;
   part.material = 'Enigma_Parts';
   const { x, y } = swatches[part.source];
   for (let i = 0; i < part.uv.length; i += 2) { part.uv[i] = (x + SWATCH / 2) / 4096; part.uv[i + 1] = (y + SWATCH / 2) / 4096; }
+}
+
+// Where parts touch, the source has dull dirt with no light at all. Nobody sees it, but in a smaller texture
+// it creeps out as torn light patches. It is filled from around, unless a whole area is like that.
+function skipContacts(mask, { data }) {
+  const BLOCK = 64;
+  for (let y = 0; y < 4096; y += BLOCK) for (let x = 0; x < 4096; x += BLOCK) {
+    const dark = [];
+    let lit = 0;
+    for (let j = y; j < y + BLOCK; j++) for (let i = x; i < x + BLOCK; i++) {
+      const p = j * 4096 + i;
+      if (!mask[p]) continue;
+      const shade = data[p * 3], metal = data[p * 3 + 2];
+      if (shade < 60 || (metal > 30 && metal < 225)) dark.push(p); else lit++; // half metal is the rim of the dirt
+    }
+    if (lit > dark.length / 4) for (const p of dark) mask[p] = 0;
+  }
+  return mask;
 }
 
 function placeSwatches(mask) {
@@ -96,9 +117,33 @@ function paintSwatches({ data }, kind) {
 }
 
 // The source wood is evenly half glossy (0.46 to 0.51), which reads as plastic in a cold side light.
-// Rougher, with the difference between grain and pores made stronger.
 function roughenWood({ data }) {
-  for (let i = 1; i < data.length; i += 3) data[i] = Math.max(110, Math.min(235, 158 + (data[i] - 123) * 2.5));
+  for (let i = 1; i < data.length; i += 3) {
+    data[i] = Math.max(110, Math.min(235, 158 + (data[i] - 123)));
+    data[i + 1] = data[i]; // wood is never metal, and the texture packs better when channels agree
+  }
+}
+
+// ETC1S lets all channels of a small block rise and fall together, so strong contact shading
+// would pull the metal value down with it. Metal keeps a third of that shading.
+function calmMetalShade({ data }) {
+  for (let i = 0; i < data.length; i += 3) if (data[i + 2] > 128) data[i] = 170 + data[i] / 3;
+}
+
+// Stretches every channel to the full range and returns the factors that undo it in the material.
+// Wood uses little blue, and ETC1S has only 32 steps per channel: stretched, the steps stay invisible.
+function balance({ data }, mask) {
+  const linear = Float64Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return [0, 1, 2].map((channel) => {
+    const count = new Uint32Array(256);
+    let total = 0;
+    for (let i = 0; i < mask.length; i++) if (mask[i]) { count[data[i * 3 + channel]]++; total++; }
+    let top = 255;
+    for (let above = 0; top > 1 && (above += count[top]) < total * 0.001; top--);
+    const table = Array.from(linear, (v) => Math.min(255, srgb(v / linear[top])));
+    for (let i = channel; i < data.length; i += 3) data[i] = table[data[i]];
+    return linear[top];
+  });
 }
 
 await MeshoptEncoder.ready;
@@ -119,7 +164,6 @@ async function buildModel(name, settings) {
   // One-sided, unlike the source. Two-sided walls show their dark inside at every edge as dotted lines.
   const material = (key) => (materials[key] ??= document.createMaterial(key));
 
-  const original = Object.fromEntries(source.document.getRoot().listTextures().map((t) => [t.getName(), t.getImage()]));
   for (const atlas of [...ATLASES, 'Enigma_Cable']) {
     const maps = {};
     for (const kind of ['BaseColor', 'ORM', 'Normal']) {
@@ -128,14 +172,17 @@ async function buildModel(name, settings) {
       else {
         if (kind === 'Normal') repairNormals(pixels);
         if (atlas === 'Enigma_Wood' && kind === 'ORM') roughenWood(pixels);
+        if (atlas === 'Enigma_Wood' && kind === 'BaseColor') material(atlas).setBaseColorFactor([...balance(pixels, masks[atlas]), 1]);
+        if (atlas !== 'Enigma_Wood' && kind === 'ORM') calmMetalShade(pixels);
         if (atlas === 'Enigma_Parts') paintSwatches(pixels, kind);
-        pixels = shrink(pixels, masks[atlas], atlas === 'Enigma_Wood' && kind === 'BaseColor' ? settings.wood : settings.size);
+        pixels = shrink(pixels, (kind === 'ORM' ? shadingMasks : masks)[atlas], atlas !== 'Enigma_Wood' ? settings.size : { BaseColor: 2048, ORM: 1024, Normal: settings.size }[kind]);
       }
       // The small format has few dark shades and turns the dark brown of the parts purple.
-      const quality = atlas === 'Enigma_Parts' && kind === 'BaseColor' ? 'uastc' : settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]];
+      const quality = settings.precise.includes(`${atlas}_${kind}`) ? 'uastc' : settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]];
       maps[kind] = texture(`${atlas}_${kind}`, pixels, { srgb: kind === 'BaseColor', quality });
     }
     for (const key of atlas === 'Enigma_Parts' ? [atlas, 'Enigma_Plug'] : [atlas]) {
+      if (key === 'Enigma_Wood') material(key).setMetallicFactor(0); // the format would leave dark metal squares
       material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
     }
   }
@@ -153,6 +200,7 @@ async function buildModel(name, settings) {
     .setAlphaMode('BLEND').setRoughnessFactor(0.5).setMetallicFactor(0);
 
   const parts = solid.map((part) => 
+
     (part.material === 'Enigma_Cable' ? simplifyTube : simplify)(part, settings.error * factor(part.id)));
   assemble(document, [...parts, ...labels.meshes], material);
   await Promise.all(encoding);
