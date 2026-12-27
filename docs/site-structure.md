@@ -14,7 +14,9 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 | `site/js/viewer.js` | Renderer, camera, controls, points on the model, render on demand. |
 | `site/js/gestures.js` | Tells a tap from a rotation. |
 | `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
-| `site/js/room.js` | Table, lamp, back light, blurred room, dust. |
+| `site/js/room.js` | Table, lamp, cold light from behind, reflections, blurred room, dust. |
+| `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
+| `site/js/materials.js` | Look of the model's materials, by name. |
 | `site/js/intro.js` | Timeline of the arrival from the dark. |
 | `site/js/placeholder.js` | Stand-in model. Replaced by the GLB in stage 3. |
 | `site/js/perf.js` | Local performance test: one six-second turn from the home view. |

@@ -7,24 +7,31 @@ const ROTOR_STEP = (Math.PI * 2) / 26;
 const ease = (t) => t * t * (3 - 2 * t);
 
 export class MachineState {
-  constructor(root) {
+  constructor() {
+    // 0 is closed, 1 is open. For cables, 1 is plugged in.
+    this.goal = { lid: 1, flap: 1, cover: 0 };
+    this.now = { lid: 1, flap: 1, cover: 0, cables: 1 };
+    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, goal: 0 }]));
+    this.nodes = null;
+  }
+
+  // The state exists before the model does; it is applied as soon as the model arrives.
+  bind(root) {
     const node = (name) => {
       const found = root.getObjectByName(name);
       if (!found) throw new Error(`Model has no node "${name}"`);
       return found;
     };
-    this.lid = node('Case_Lid');
-    this.flap = node('Case_Flap');
-    this.cover = node('Cover');
-    this.cables = [1, 2, 3, 4, 5, 6].map((i) => node(`Cable_${i}`));
-    this.cableHome = this.cables.map((cable) => cable.position.z);
-    this.cableMaterials = new Set();
-    for (const cable of this.cables) cable.traverse((o) => o.material && this.cableMaterials.add(o.material));
-    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { node: node(name), goal: node(name).rotation.x }]));
-
-    // 0 is closed, 1 is open. For cables, 1 is plugged in.
-    this.goal = { lid: 1, flap: 1, cover: 0 };
-    this.now = { lid: 1, flap: 1, cover: 0, cables: 1 };
+    const cables = [1, 2, 3, 4, 5, 6].map((i) => node(`Cable_${i}`));
+    const cableMaterials = new Set();
+    for (const cable of cables) {
+      cable.userData.homeZ = cable.position.z;
+      cable.traverse((o) => { for (const m of [o.material ?? []].flat()) cableMaterials.add(m); });
+    }
+    this.nodes = {
+      lid: node('Case_Lid'), flap: node('Case_Flap'), cover: node('Cover'), cables, cableMaterials,
+      rotors: Object.fromEntries(ROTORS.map((name) => [name, node(name)])),
+    };
     this.apply();
   }
 
@@ -58,9 +65,9 @@ export class MachineState {
 
     let turning = false;
     for (const rotor of Object.values(this.rotors)) {
-      const delta = rotor.goal - rotor.node.rotation.x;
+      const delta = rotor.goal - rotor.angle;
       if (Math.abs(delta) < 1e-4) continue;
-      rotor.node.rotation.x += Math.abs(delta) < 0.004 ? delta : delta * Math.min(1, dt * 14);
+      rotor.angle += Math.abs(delta) < 0.004 ? delta : delta * Math.min(1, dt * 14);
       turning = true;
     }
     this.apply();
@@ -68,14 +75,21 @@ export class MachineState {
   }
 
   apply() {
-    const { now } = this;
-    this.lid.rotation.x = -105 * DEG * ease(now.lid);
-    this.flap.rotation.x = 90 * DEG * ease(now.flap);
-    this.cover.rotation.x = -100 * DEG * ease(now.cover);
-    this.cables.forEach((cable, i) => {
-      cable.position.z = this.cableHome[i] + 0.06 * (1 - ease(now.cables));
+    const { now, nodes } = this;
+    if (!nodes) return;
+    nodes.lid.rotation.x = -105 * DEG * ease(now.lid);
+    nodes.flap.rotation.x = 90 * DEG * ease(now.flap);
+    nodes.cover.rotation.x = -100 * DEG * ease(now.cover);
+    for (const name of ROTORS) nodes.rotors[name].rotation.x = this.rotors[name].angle;
+    for (const cable of nodes.cables) {
+      cable.position.z = cable.userData.homeZ + 0.06 * (1 - ease(now.cables));
       cable.visible = now.cables > 0;
-    });
-    for (const material of this.cableMaterials) material.opacity = now.cables;
+    }
+    for (const material of nodes.cableMaterials) {
+      // Blending costs time and sorts badly, so it is on only while the cables fade.
+      const fading = now.cables < 1;
+      if (material.transparent !== fading) { material.transparent = fading; material.needsUpdate = true; }
+      material.opacity = now.cables;
+    }
   }
 }

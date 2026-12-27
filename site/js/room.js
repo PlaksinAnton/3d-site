@@ -16,6 +16,15 @@ function texture(width, height, draw) {
   return map;
 }
 
+function contactShadow() {
+  return texture(128, 128, (ctx) => {
+    ctx.shadowColor = 'rgba(0,0,0,.85)';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(24, 24, 80, 80);
+  });
+}
+
 function createTable() {
   const random = seeded(11);
   const map = texture(1024, 1024, (ctx, w, h) => {
@@ -23,7 +32,7 @@ function createTable() {
     for (let p = 0; p < planks; p++) {
       const y = (p * h) / planks;
       const tone = 44 + random() * 16;
-      ctx.fillStyle = `rgb(${tone + 12}, ${tone - 6}, ${tone - 24})`;
+      ctx.fillStyle = `rgb(${tone + 6}, ${tone - 7}, ${tone - 20})`;
       ctx.fillRect(0, y, w, h / planks);
       ctx.save();
       ctx.beginPath();
@@ -46,11 +55,19 @@ function createTable() {
   map.anisotropy = 8;
   const table = new THREE.Mesh(
     new THREE.BoxGeometry(1.7, 0.045, 1.15),
-    new THREE.MeshStandardMaterial({ map, roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.2, roughness: 0.72 }),
   );
   table.name = 'Table';
   table.position.set(0, -0.0225, 0.02);
   table.receiveShadow = true;
+
+  // Soft darkness where the case meets the table: cheap, and it takes the weight.
+  const contact = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.44, 0.52).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false }),
+  );
+  contact.position.set(0, 0.0235, -0.028);
+  table.add(contact);
   return table;
 }
 
@@ -149,46 +166,71 @@ function createDust() {
   return dust;
 }
 
-export function createRoom(scene) {
+// What metal and glass reflect: this room, not a photo studio. A warm lamp above,
+// timber-dark walls and a pale slit far behind.
+function createReflections(renderer) {
+  const scene = new THREE.Scene();
+  const glow = (color, strength) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), side: THREE.DoubleSide });
+  const panel = (material, width, height, position) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+    mesh.position.set(...position);
+    mesh.lookAt(0, 0, 0);
+    scene.add(mesh);
+  };
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), new THREE.MeshBasicMaterial({ color: 0x2a241c, side: THREE.BackSide })));
+  panel(glow(0x4a2f18, 1), 10, 10, [0, -2.9, 0]); // table and floor
+  panel(glow(0xffd29a, 14), 1.5, 1.5, [0.6, 2.8, 0.9]);
+  panel(glow(0xf0a050, 1.6), 2.5, 1.6, [-4.6, 0.8, 1.6]);
+  panel(glow(0xc3cbc4, 2.2), 0.8, 3, [2.4, 0.6, -4.7]);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const { texture: map } = pmrem.fromScene(scene, 0.03);
+  pmrem.dispose();
+  return map;
+}
+
+export function createRoom(scene, renderer) {
+  scene.environment = createReflections(renderer);
+
   const lamp = new THREE.SpotLight(0xffd29a, 0, 3.2, 0.42, 1, 1.6);
   lamp.position.set(0.22, 1.25, 0.34);
   lamp.target.position.set(0, 0.04, 0.02);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
   Object.assign(lamp.shadow.camera, { near: 0.5, far: 2 });
-  lamp.shadow.normalBias = 0.002;
+  lamp.shadow.normalBias = 0.004;
   lamp.shadow.bias = -0.0004;
   lamp.shadow.radius = 5;
 
-  const back = new THREE.DirectionalLight(0xc9c6b4, 0);
+  // Cold light from far behind the scene. It has no visible source: only edges catch it.
+  const back = new THREE.DirectionalLight(0xb9c4cc, 0);
   back.position.set(-0.5, 0.3, -1);
-
-  // Lit air behind the machine: its outline reads against this glow.
-  const haze = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: softDot([[0, 0.9], [0.25, 0.5], [0.6, 0.12], [1, 0]]), color: 0x6f6a58,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
-  haze.scale.set(2.3, 1.5, 1);
-  haze.renderOrder = -1;
+  const backSide = new THREE.DirectionalLight(0xb9c4cc, 0);
+  backSide.position.set(1, 0.22, -0.55);
 
   const backdrop = createBackdrop();
   const dust = createDust();
-  scene.add(createTable(), lamp, lamp.target, back, haze, backdrop, dust);
+  scene.add(createTable(), lamp, lamp.target, back, backSide, backdrop, dust);
 
   return {
     moveDust: dust.userData.move,
     // Every level is 0..1.
-    setLevels({ lamp: lampLevel, back: backLevel, haze: hazeLevel, room, dust: dustLevel }) {
+    setLevels({ lamp: lampLevel, back: backLevel, room, dust: dustLevel }) {
       lamp.intensity = 11 * lampLevel;
-      back.intensity = 1.5 * backLevel;
-      haze.material.opacity = hazeLevel;
+      back.intensity = 1.9 * backLevel;
+      backSide.intensity = 1.3 * backLevel;
       backdrop.material.color.setScalar(room);
-      scene.environmentIntensity = 0.02 * backLevel + 0.13 * room;
+      scene.environmentIntensity = 0.5 * room;
       dust.material.opacity = dustLevel;
     },
-    // The glow always stays on the far side of the machine.
-    faceCamera(camera) {
-      haze.position.set(-camera.position.x, 0, -camera.position.z).normalize().multiplyScalar(1.15).setY(0.2);
+    // 'high', 'low' or 'off'
+    setShadows(level) {
+      lamp.castShadow = level !== 'off';
+      const size = level === 'high' ? 2048 : 1024;
+      if (lamp.shadow.mapSize.x === size) return;
+      lamp.shadow.mapSize.set(size, size);
+      lamp.shadow.map?.dispose();
+      lamp.shadow.map = null;
     },
+    setEffects(on) { dust.visible = on; },
   };
 }
