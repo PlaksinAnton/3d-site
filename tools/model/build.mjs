@@ -1,0 +1,244 @@
+// Builds site/assets/enigma-{mobile,desktop,outline}.glb from model/Enigma_I_web.glb.
+// See docs/model-pipeline.md.
+import { readFileSync, mkdirSync } from 'node:fs';
+import { Document, NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
+import { meshopt } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { BODY, MOVING, readSource } from './source.mjs';
+import { buildLabels, isText } from './labels.mjs';
+import { dropTriangles, join, simplify, simplifyTube } from './simplify.mjs';
+import { coverage, readPixels, repairNormals, shrink, toKtx2 } from './textures.mjs';
+
+const ASSETS = new URL('../../site/assets/', import.meta.url).pathname;
+mkdirSync(ASSETS, { recursive: true });
+const HIDDEN = JSON.parse(readFileSync(new URL('hidden.json', import.meta.url)));
+const only = process.argv[2]; // build one file: mobile, desktop or outline
+
+const VARIANTS = {
+  // error: allowed distance from the source surface, in mm
+  mobile: { size: 1024, error: 0.07, color: 190, orm: 128, normal: 160, label: 200, uvBits: 13 },
+  desktop: { size: 2048, error: 0.04, color: 200, orm: 160, normal: 200, label: 200, uvBits: 14 },
+};
+
+// Parts that are thin, round or deep inside take more.
+const COARSER = [
+  [/^Key_.*Metal_Plain/, 6], // springs under the keyboard plate
+  [/^Wiring/, 2.5], [/Metal_Plain/, 2], [/Glass/, 2], [/Enigma_Cable/, 1.5],
+];
+const factor = (id) => COARSER.find(([pattern]) => pattern.test(id))?.[1] ?? 1;
+
+// Plain colours move into free places of the parts atlas, so they need no draw calls of their own.
+const PLAIN = {
+  Metal_Plain: { color: [0.5, 0.49, 0.47], orm: [1, 0.3, 1] },
+  Wire_Red: { color: [0.3, 0.03, 0.02], orm: [1, 0.6, 0] },
+  Wire_Grey: { color: [0.13, 0.12, 0.11], orm: [1, 0.65, 0] },
+};
+const SWATCH = 128;
+const srgb = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
+
+const source = await readSource();
+// The rotors differ only in how far the ring of numbers is turned, so all three use the mesh of the right one.
+const STEP = (2 * Math.PI) / 26;
+const ringTurn = Object.fromEntries(['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].map((name) => [name, ringTurnOf(name)]));
+const used = source.parts.filter((part) => !/^Rotor_(Left|Middle)$/.test(part.group));
+const labels = buildLabels(used);
+const solid = used.filter((part) => !isText(part)).map((part) => dropTriangles(part, HIDDEN[part.id]));
+
+function ringTurnOf(name) {
+  // A digit is known by its triangle count, its place by the step on the ring.
+  const ring = (group) => {
+    const steps = Array.from({ length: 26 }, () => 0);
+    for (const part of source.parts.filter((p) => p.group === group && isText(p))) {
+      let y = 0, z = 0;
+      for (let i = 0; i < part.position.length; i += 3) { y += part.position[i + 1]; z += part.position[i + 2]; }
+      steps[(Math.round(Math.atan2(z, y) / STEP) + 26) % 26] += part.index.length;
+    }
+    return steps;
+  };
+  const from = ring('Rotor_Right'), to = ring(name);
+  const turn = from.findIndex((_, k) => from.every((count, i) => count === to[(i + k) % 26]));
+  if (turn < 0) throw new Error(`${name} has another ring of numbers`);
+  return turn * STEP;
+}
+
+const ATLASES = ['Enigma_Wood', 'Enigma_Paint', 'Enigma_Parts'];
+const masks = Object.fromEntries(ATLASES.map((name) => [name, coverage(solid.filter((part) => part.material === name), 4096)]));
+const swatches = placeSwatches(masks.Enigma_Parts);
+for (const part of solid) if (PLAIN[part.material]) {
+  part.source = part.material;
+  part.material = 'Enigma_Parts';
+  const { x, y } = swatches[part.source];
+  for (let i = 0; i < part.uv.length; i += 2) { part.uv[i] = (x + SWATCH / 2) / 4096; part.uv[i + 1] = (y + SWATCH / 2) / 4096; }
+}
+
+function placeSwatches(mask) {
+  const found = {}, names = Object.keys(PLAIN);
+  for (let y = 0; y < 4096 && names.length; y += SWATCH) for (let x = 0; x < 4096 && names.length; x += SWATCH) {
+    let empty = true;
+    for (let j = 0; j < SWATCH && empty; j++) for (let i = 0; i < SWATCH; i++) if (mask[(y + j) * 4096 + x + i]) { empty = false; break; }
+    if (!empty) continue;
+    found[names.shift()] = { x, y };
+    for (let j = 0; j < SWATCH; j++) mask.fill(1, (y + j) * 4096 + x, (y + j) * 4096 + x + SWATCH);
+  }
+  if (names.length) throw new Error('No room for plain colours');
+  return found;
+}
+
+function paintSwatches({ data }, kind) {
+  for (const [name, { x, y }] of Object.entries(swatches)) {
+    const { color, orm } = PLAIN[name];
+    const value = { BaseColor: color.map(srgb), ORM: orm.map((v) => Math.round(v * 255)), Normal: [128, 128, 255] }[kind];
+    for (let j = 0; j < SWATCH; j++) for (let i = 0; i < SWATCH; i++) data.set(value, ((y + j) * 4096 + x + i) * 3);
+  }
+}
+
+await MeshoptEncoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+for (const [name, settings] of Object.entries(VARIANTS)) if (!only || only === name) await buildModel(name, settings);
+if (!only || only === 'outline') await buildOutline();
+
+async function buildModel(name, settings) {
+  const document = new Document();
+  document.createExtension(KHRTextureBasisu).setRequired(true);
+  const texture = async (label, pixels, options) => document.createTexture(label).setMimeType('image/ktx2').setImage(await toKtx2(`${name}-${label}`, pixels, options));
+  const materials = {};
+  const material = (key) => (materials[key] ??= document.createMaterial(key).setDoubleSided(true));
+
+  const original = Object.fromEntries(source.document.getRoot().listTextures().map((t) => [t.getName(), t.getImage()]));
+  for (const atlas of [...ATLASES, 'Enigma_Cable']) {
+    const maps = {};
+    for (const kind of ['BaseColor', 'ORM', 'Normal']) {
+      let pixels = await readPixels(original[`${atlas}_${kind}`]);
+      if (atlas === 'Enigma_Cable') pixels = shrink(pixels, new Uint8Array(pixels.size ** 2).fill(1), settings.size / 4);
+      else {
+        if (kind === 'Normal') repairNormals(pixels);
+        if (atlas === 'Enigma_Parts') paintSwatches(pixels, kind);
+        pixels = shrink(pixels, masks[atlas], settings.size);
+      }
+      maps[kind] = await texture(`${atlas}_${kind}`, pixels, { srgb: kind === 'BaseColor', quality: settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]] });
+    }
+    for (const key of atlas === 'Enigma_Parts' ? [atlas, 'Enigma_Plug'] : [atlas]) {
+      material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
+    }
+  }
+  const glass = (key, color, roughness) => material(key).setBaseColorFactor(color).setRoughnessFactor(roughness).setMetallicFactor(0).setAlphaMode('BLEND');
+  glass('Glass_Window', [1, 1, 1, 0.12], 0.04);
+  glass('Glass_Bulb', [1, 1, 1, 0.18], 0.02);
+  glass('Filter_Green', [0.03, 0.42, 0.12, 0.75], 0.12);
+
+  // Letters: white with alpha; the colour sits in the vertices.
+  let sheet = labels.alpha, size = labels.size;
+  while (size > settings.size) { sheet = halfAlpha(sheet, size); size /= 2; }
+  const rgba = Buffer.alloc(size * size * 4, 255);
+  for (let i = 0; i < size * size; i++) rgba[i * 4 + 3] = sheet[i];
+  material('Enigma_Label').setBaseColorTexture(await texture('Enigma_Label', { data: rgba, size, channels: 4 }, { srgb: true, quality: settings.label }))
+    .setAlphaMode('BLEND').setRoughnessFactor(0.5).setMetallicFactor(0);
+
+  const parts = solid.map((part) => (part.material === 'Enigma_Cable' ? simplifyTube : simplify)(part, settings.error * factor(part.id)));
+  assemble(document, [...parts, ...labels.meshes], material);
+  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: settings.uvBits, quantizeColor: 8 }));
+  await save(document, `enigma-${name}.glb`);
+}
+
+function halfAlpha(alpha, size) {
+  const n = size / 2, out = new Uint8Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const p = 2 * y * size + 2 * x;
+    out[y * n + x] = (alpha[p] + alpha[p + 1] + alpha[p + size] + alpha[p + size + 1] + 2) >> 2;
+  }
+  return out;
+}
+
+// Nodes that move keep the name, place and turn they have in the source. The meshes hang below them.
+function assemble(document, parts, material) {
+  const buffer = document.createBuffer();
+  const enigma = document.createNode('Enigma').setTranslation(source.rootTranslation);
+  document.createScene('Enigma').addChild(enigma);
+  const meshes = {};
+  const meshOf = (part) => (part.group === 'Rotor_Right' && part.material === 'Enigma_Label' ? 'Rotor_Numbers' : part.group);
+  for (const [group, all] of Map.groupBy(parts, meshOf)) {
+    const mesh = meshes[group] = document.createMesh(group);
+    // Glass comes last, so that it is drawn over the letters.
+    const byMaterial = [...Map.groupBy(all, (part) => (group.startsWith('Cable_') && part.material === 'Enigma_Parts' ? 'Enigma_Plug' : part.material))]
+      .sort(([a], [b]) => rank(a) - rank(b));
+    for (const [key, same] of byMaterial) {
+      const joined = join(same);
+      if (!joined.index.length) continue;
+      const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+      const primitive = document.createPrimitive().setMaterial(material(key))
+        .setIndices(accessor('SCALAR', joined.index))
+        .setAttribute('POSITION', accessor('VEC3', joined.position))
+        .setAttribute('NORMAL', accessor('VEC3', joined.normal));
+      if (!/Glass|Filter/.test(key)) primitive.setAttribute('TEXCOORD_0', accessor('VEC2', joined.uv));
+      if (joined.color) primitive.setAttribute('COLOR_0', accessor('VEC3', joined.color));
+      mesh.addPrimitive(primitive);
+    }
+  }
+  for (const group of [BODY, ...MOVING]) {
+    const rotor = group.startsWith('Rotor_');
+    const node = document.createNode(group).addChild(document.createNode(`${group}_Mesh`).setMesh(meshes[rotor ? 'Rotor_Right' : group]));
+    if (rotor) {
+      const half = ringTurn[group] / 2;
+      node.addChild(document.createNode(`${group}_Numbers`).setMesh(meshes.Rotor_Numbers).setRotation([Math.sin(half), 0, 0, Math.cos(half)]));
+    }
+    const at = source.groups[group];
+    if (at) node.setTranslation(at.translation).setRotation(at.rotation);
+    enigma.addChild(node);
+  }
+}
+function rank(material) { return /Glass|Filter/.test(material) ? 2 : material === 'Enigma_Label' ? 1 : 0; }
+
+// The dark shape shown while the model loads: one object, no textures, case open.
+async function buildOutline() {
+  const document = new Document();
+  const material = document.createMaterial('Enigma_Outline').setBaseColorFactor([0.03, 0.03, 0.03, 1]).setRoughnessFactor(0.6).setMetallicFactor(0).setDoubleSided(true);
+  const placed = [];
+  for (const part of solid) {
+    if (/^(Wiring|Lamp_|Chassis|Spindle|Entry_Disc|Reflector|Battery_Box|Bolt_)|Glass|Metal_Plain/.test(part.id)) continue;
+    const coarse = simplify(part, 0.5, { prune: true, textured: false });
+    if (coarse.index.length < 3) continue;
+    for (const group of part.group.startsWith('Rotor_') ? MOVING.filter((n) => n.startsWith('Rotor_')) : [part.group]) placed.push(place(coarse, source.groups[group]));
+  }
+  const mesh = join(placed.map((part) => ({ ...part, uv: new Float32Array(part.uv.length) })));
+  const buffer = document.createBuffer();
+  const primitive = document.createPrimitive().setMaterial(material)
+    .setIndices(document.createAccessor().setType('SCALAR').setArray(mesh.index).setBuffer(buffer))
+    .setAttribute('POSITION', document.createAccessor().setType('VEC3').setArray(mesh.position).setBuffer(buffer))
+    .setAttribute('NORMAL', document.createAccessor().setType('VEC3').setArray(mesh.normal).setBuffer(buffer));
+  const shape = document.createNode('Outline').setMesh(document.createMesh('Outline').addPrimitive(primitive));
+  document.createScene('Enigma').addChild(document.createNode('Enigma').setTranslation(source.rootTranslation).addChild(shape));
+  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 12, quantizeNormal: 8 }));
+  await save(document, 'enigma-outline.glb');
+}
+
+function place(part, at) {
+  if (!at) return part;
+  const [x, y, z, w] = at.rotation;
+  const turn = ([a, b, c]) => {
+    const u = [y * c - z * b + w * a, z * a - x * c + w * b, x * b - y * a + w * c];
+    return [a + 2 * (y * u[2] - z * u[1]), b + 2 * (z * u[0] - x * u[2]), c + 2 * (x * u[1] - y * u[0])];
+  };
+  const position = part.position.slice(), normal = part.normal.slice();
+  for (let i = 0; i < position.length; i += 3) {
+    position.set(turn(position.subarray(i, i + 3)).map((v, k) => v + at.translation[k]), i);
+    normal.set(turn(normal.subarray(i, i + 3)), i);
+  }
+  return { ...part, position, normal };
+}
+
+async function save(document, file) {
+  const bytes = await io.writeBinary(document);
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(ASSETS + file, bytes);
+  let triangles = 0;
+  const table = {};
+  for (const node of document.getRoot().listNodes()) for (const p of node.getMesh()?.listPrimitives() ?? []) {
+    const n = p.getIndices().getCount() / 3;
+    triangles += n;
+    table[p.getMaterial().getName()] = (table[p.getMaterial().getName()] ?? 0) + n;
+  }
+  const images = document.getRoot().listTextures().map((t) => [t.getName(), t.getImage().length]);
+  console.log(file, `${(bytes.length / 1e6).toFixed(2)} MB`, { triangles, textures: images.reduce((a, [, b]) => a + b, 0) });
+  console.log(table, Object.fromEntries(images));
+}
