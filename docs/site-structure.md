@@ -14,10 +14,17 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 | `site/js/viewer.js` | Renderer, camera, controls, points on the model, render on demand. |
 | `site/js/gestures.js` | Tells a tap from a rotation. |
 | `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
-| `site/js/room.js` | Table, lamp, back light, blurred room, dust. |
+| `site/js/room.js` | Table, lamp, cold light from behind, reflections, blurred room, dust. |
+| `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
+| `site/js/materials.js` | Look of the model's materials, by name. |
 | `site/js/intro.js` | Timeline of the arrival from the dark. |
-| `site/js/placeholder.js` | Stand-in model. Replaced by the GLB in stage 3. |
 | `site/js/perf.js` | Local performance test: one six-second turn from the home view. |
+| `site/js/model-loader.js`, `model-parser.js` | Download the GLB files and unpack them (Meshopt, KTX2). |
+| `site/js/quality.js` | Starting quality for the device; lowers it when frames stay slow. |
+| `site/assets/` | Compressed models (`enigma-mobile`, `-desktop`, `-outline`) and the picture for browsers without WebGL. |
+| `before/` | Frozen version with the full source model, for comparison only. |
+| `tools/` | Build, local server, measuring, tests. |
+| `docs/stage3-checklist.md`, `docs/performance.md` | Every point of the notes with its status; numbers before and after. |
 | `site/vendor/three/` | three.js 0.187.0, unmodified. |
 
 ## Model contract
@@ -44,8 +51,8 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 ## For stage 3
 
-- Swap `createPlaceholder()` for the GLB loader. Pass its promise to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
-- The mock-up plays the intro even when the system asks for less motion, so that it can be reviewed. Before launch add a still version for `prefers-reduced-motion`.
+- `app.js` passes the promise of the model to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
+- The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
 - `placePoints()` and `partUnder()` raycast against the whole model. With the real one, use simple invisible boxes.
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.
 - Minify three.js and the site code. Draw calls include the shadow pass.
@@ -56,5 +63,7 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 cd site
 python -m http.server 8080      # or: npx http-server -p 8080
 ```
+
+Faster version, with compression and caching: `npm install`, `npm run build`, `npm start`. It serves `dist/`, which is also what to put online.
 
 Open `http://localhost:8080`. From a phone in the same Tailscale network: `http://<computer's Tailscale IP>:8080`.

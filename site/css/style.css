@@ -103,6 +103,12 @@ main { margin-left: var(--side); }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .intro #points { opacity: 0; visibility: hidden; }
 #stage.intro ~ .bar { opacity: 0; visibility: hidden; }
+#skip-button {
+  position: absolute; z-index: 2; left: calc(50% + var(--side) / 2); bottom: calc(24px + env(safe-area-inset-bottom)); translate: -50% 0;
+  padding: 0 16px; font-size: 14px; font-weight: 400; color: var(--ink-soft); font-variant-numeric: tabular-nums;
+}
+#skip-button:hover { color: var(--ink); }
+#stage:not(.intro) ~ #skip-button { display: none; }
 
 #measure { position: absolute; z-index: 3; right: 20px; top: 20px; width: min(320px, calc(100% - 40px)); padding: 20px; border-radius: 10px; background: var(--panel); font-size: 15px; line-height: 1.45; }
 #measure h2 { font-size: 22px; margin-bottom: 6px; }
@@ -116,8 +122,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #measure button:disabled { opacity: .6; cursor: wait; }
 
 .fallback { display: none; }
-.no-3d :is(#stage, .bar, .tools button, .parts button) { display: none; }
-.no-3d .fallback { display: grid; place-content: center; height: 100%; padding: 80px 24px; text-align: center; }
+.no-3d :is(#stage, #measure, #skip-button, .bar, .tools button, .parts button) { display: none; }
+.no-3d .fallback { display: grid; }
+.fallback { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+.fallback img { width: 100%; height: 100%; object-fit: cover; }
+.fallback figcaption { margin: 0; padding: 16px 24px calc(20px + env(safe-area-inset-bottom)) calc(var(--side) + 24px); text-align: center; }
 
 /* Text pages */
 article { max-width: 1040px; padding: clamp(48px, 8vh, 96px) clamp(20px, 6vw, 80px) 80px; }
@@ -163,7 +172,8 @@ time { font: var(--title-weight) 32px/1 var(--title); }
   main { margin-left: 0; }
   #stage { --covered: 0px; }
   .machine::before { display: none; }
-  .bar { left: 50%; }
+  .bar, #skip-button { left: 50%; }
+  .fallback figcaption { padding-left: 24px; }
   #menu-button { display: grid; }
   /* The whole screen turns into the menu, with the scene still glowing behind it. */
   #sidebar {

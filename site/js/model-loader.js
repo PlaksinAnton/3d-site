@@ -1,0 +1,39 @@
+// Downloads and unpacks the model. Does not touch the scene.
+// Works without three.js until parsing, so the download can start before the 3D code arrives.
+const ASSETS = new URL('../assets/', import.meta.url);
+const DECODERS = new URL('../vendor/three/libs/basis/', import.meta.url).href;
+
+// tier: 'mobile' or 'desktop'. onProgress gets { loaded, total } in bytes; total is 0 if unknown.
+// `renderer` may be a promise: it tells which compressed texture formats the video card reads.
+export async function loadMachine({ tier, renderer, onProgress }) {
+  const bytes = download(new URL(`enigma-${tier}.glb`, ASSETS), 'low', onProgress);
+  bytes.catch(() => {}); // it may fail before the parser is here to notice
+  const { parseModel } = await import('./model-parser.js');
+  return parseModel(bytes, renderer, DECODERS);
+}
+
+// The light silhouette that stands in the dark while the machine is loading. It has no textures.
+export async function loadOutline() {
+  const bytes = download(new URL('enigma-outline.glb', ASSETS), 'high');
+  bytes.catch(() => {});
+  const { parseModel } = await import('./model-parser.js');
+  return parseModel(bytes);
+}
+
+async function download(url, priority, onProgress) {
+  const response = await fetch(url, { priority });
+  if (!response.ok) throw new Error(`${url.pathname}: ${response.status}`);
+  if (!onProgress || !response.body) return response.arrayBuffer();
+  // With compression on the way, Content-Length counts other bytes than the ones that arrive here.
+  const total = response.headers.get('Content-Encoding') ? 0 : Number(response.headers.get('Content-Length')) || 0;
+  const chunks = [];
+  let loaded = 0;
+  for (const reader = response.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    onProgress({ loaded, total });
+  }
+  return new Blob(chunks).arrayBuffer();
+}
