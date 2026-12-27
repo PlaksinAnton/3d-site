@@ -60,7 +60,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let spin = null;
   let intro = null;
   let dustTime = 0;
-  let partsMoved = false;
+  let modelChanged = false;
   const frameListeners = new Set();
 
   const homeDistance = () => {
@@ -162,12 +162,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     updateFlight(dt);
     if (spin) spin(time);
     const moving = machine.update(reducedMotion.matches ? 10 : dt);
-    // Also once after the last step: that frame is where the parts come to rest.
-    if (moving || partsMoved) {
+    if (machine.moved || modelChanged) {
       renderer.shadowMap.needsUpdate = true;
       room.setFill(machine.now.cover);
     }
-    partsMoved = moving;
+    modelChanged = false;
     const turned = controls.update();
     // Dust hangs still at rest, so an idle page draws nothing.
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
@@ -357,7 +356,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     hits = createHitAreas(root);
     for (const point of points) point.node = root.name === point.on ? root : root.getObjectByName(point.on);
     renderer.shadowMap.needsUpdate = true;
-    partsMoved = true;
+    modelChanged = true;
     changed();
   }
 

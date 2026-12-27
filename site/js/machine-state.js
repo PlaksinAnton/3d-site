@@ -51,10 +51,13 @@ export class MachineState {
   stepRotor(name) { this.rotors[name].goal += ROTOR_STEP; }
 
   // Moves everything towards its goal. Returns true while something still moves.
+  // `moved` tells whether this very step changed anything, the last one included.
   update(dt) {
     const { goal, now } = this;
+    this.moved = false;
     const move = (part, target) => {
       const delta = target - now[part];
+      if (delta) this.moved = true;
       now[part] += Math.sign(delta) * Math.min(Math.abs(delta), SPEED[part] * dt);
     };
     // Parts wait for whatever is in their way.
@@ -69,6 +72,7 @@ export class MachineState {
       if (Math.abs(delta) < 1e-4) continue;
       rotor.angle += Math.abs(delta) < 0.004 ? delta : delta * Math.min(1, dt * 14);
       turning = true;
+      this.moved = true;
     }
     this.apply();
     return turning || ['lid', 'flap', 'cover'].some((part) => now[part] !== goal[part]) || now.cables !== goal.flap;
