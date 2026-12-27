@@ -211,6 +211,10 @@ export function createRoom(scene, renderer) {
   const dust = createDust();
   scene.add(createTable(), lamp, lamp.target, back, backSide, backdrop, dust);
 
+  let roomLevel = 0;
+  let fill = 0;
+  const showFill = () => { scene.environmentIntensity = 0.5 * roomLevel * (1 + 3 * fill); };
+
   return {
     moveDust: dust.userData.move,
     // Every level is 0..1.
@@ -219,7 +223,8 @@ export function createRoom(scene, renderer) {
       back.intensity = 1.9 * backLevel;
       backSide.intensity = 1.3 * backLevel;
       backdrop.material.color.setScalar(room);
-      scene.environmentIntensity = 0.5 * room;
+      roomLevel = room;
+      showFill();
       dust.material.opacity = dustLevel;
     },
     // 'high', 'low' or 'off'
@@ -230,6 +235,11 @@ export function createRoom(scene, renderer) {
       lamp.shadow.mapSize.set(size, size);
       lamp.shadow.map?.dispose();
       lamp.shadow.map = null;
+    },
+    // The raised cover keeps the lamp off the rotors, so the room gives more light there.
+    setFill(level) {
+      fill = level;
+      showFill();
     },
     setEffects(on) { dust.visible = on; },
   };

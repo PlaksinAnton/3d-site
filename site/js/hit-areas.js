@@ -42,11 +42,12 @@ export function createHitAreas(root) {
       raycaster.setFromCamera(point, camera);
       return nearest()?.object.userData.part ?? null;
     },
-    hides(position, camera) {
+    // `own` is the node the position belongs to: it does not hide its own point.
+    hides(position, camera, own) {
       direction.copy(position).sub(camera.position);
       const distance = direction.length();
       raycaster.set(camera.position, direction.divideScalar(distance));
-      const hit = nearest();
+      const hit = raycaster.intersectObjects(boxes, false).find(({ object }) => own === 'Enigma' || object.userData.part !== own);
       return Boolean(hit) && hit.distance < distance - 0.02;
     },
   };

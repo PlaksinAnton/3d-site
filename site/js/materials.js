@@ -19,7 +19,9 @@ export function tuneMaterials(root, { outline = false } = {}) {
     object.receiveShadow = !outline;
     for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 4;
     if (outline) {
-      material.roughness = 0.9;
+      // As bright on the edges as the real one in the same light, so the swap goes unnoticed.
+      material.color.set(0x76716a);
+      material.roughness = 0.6;
       material.metalness = 0;
     } else if (look) {
       if (!glass.has(material.name)) {

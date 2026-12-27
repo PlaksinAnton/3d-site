@@ -60,6 +60,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let spin = null;
   let intro = null;
   let dustTime = 0;
+  let partsMoved = false;
   const frameListeners = new Set();
 
   const homeDistance = () => {
@@ -161,7 +162,12 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     updateFlight(dt);
     if (spin) spin(time);
     const moving = machine.update(reducedMotion.matches ? 10 : dt);
-    if (moving) renderer.shadowMap.needsUpdate = true;
+    // Also once after the last step: that frame is where the parts come to rest.
+    if (moving || partsMoved) {
+      renderer.shadowMap.needsUpdate = true;
+      room.setFill(machine.now.cover);
+    }
+    partsMoved = moving;
     const turned = controls.update();
     // Dust hangs still at rest, so an idle page draws nothing.
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
@@ -195,12 +201,12 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   function placePoints() {
     if (!model || intro) return;
     const { clientWidth: width, clientHeight: height } = stage;
-    for (const { id, button, node, at, atClosed, when } of points) {
+    for (const { id, on, button, node, at, atClosed, when } of points) {
       const shown = !when || when(machine.now);
       button.hidden = !shown;
       if (!shown) continue;
       const position = node.localToWorld(atClosed.clone().lerp(at, machine.now[id] ?? 1));
-      button.classList.toggle('behind', hits.hides(position, camera));
+      button.classList.toggle('behind', hits.hides(position, camera, on));
       position.project(camera);
       const x = (position.x * 0.5 + 0.5) * width;
       const y = (-position.y * 0.5 + 0.5) * height;
@@ -351,6 +357,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     hits = createHitAreas(root);
     for (const point of points) point.node = root.name === point.on ? root : root.getObjectByName(point.on);
     renderer.shadowMap.needsUpdate = true;
+    partsMoved = true;
     changed();
   }
 
@@ -389,6 +396,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     stillRotors() {
       place(ROTOR_VIEW);
       controls.update();
+      room.setFill(machine.now.cover);
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       return renderer.domElement.toDataURL('image/jpeg', 0.92);
