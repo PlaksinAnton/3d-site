@@ -49,7 +49,7 @@ function showPage(moveFocus = true) {
 function startIntro() {
   if (!ready || introPlayed || currentPage() !== 'machine') return;
   introPlayed = true;
-  viewer.playIntro();
+  viewer.playIntro(); // stage 3: pass { loaded } with the promise of the real model
 }
 
 window.addEventListener('hashchange', () => showPage());
@@ -74,7 +74,7 @@ try {
     introPlayed = true;
     location.hash = '#machine';
     setMenu(false);
-    viewer.playIntro({ requested: true });
+    viewer.playIntro();
   });
   for (const button of document.querySelectorAll('[data-show]')) {
     button.addEventListener('click', () => {

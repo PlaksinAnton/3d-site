@@ -37,7 +37,6 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 - The machine page does not scroll, so both scroll options in the notes are not needed there.
 
 - The menu has no panel. On wide screens it lies over the scene and the camera is shifted (`--covered`), below 900 px it opens over the whole screen.
-- With reduced motion the intro is light only. *Replay intro* always plays it in full.
 
 ## Look
 
@@ -45,7 +44,8 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 ## For stage 3
 
-- Swap `createPlaceholder()` for the GLB loader. `intro.js` has `HOLD_AT`: the moment to wait at until the model is ready.
+- Swap `createPlaceholder()` for the GLB loader. Pass its promise to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
+- The mock-up plays the intro even when the system asks for less motion, so that it can be reviewed. Before launch add a still version for `prefers-reduced-motion`.
 - `placePoints()` and `partUnder()` raycast against the whole model. With the real one, use simple invisible boxes.
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.
 - Minify three.js and the site code. Draw calls include the shadow pass.

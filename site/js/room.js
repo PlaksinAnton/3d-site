@@ -59,25 +59,25 @@ function createBackdrop() {
   const random = seeded(23);
   const small = Object.assign(document.createElement('canvas'), { width: 512, height: 256 });
   const ctx = small.getContext('2d');
-  ctx.fillStyle = '#2a1c10';
+  ctx.fillStyle = '#1e1c17';
   ctx.fillRect(0, 0, 512, 256);
   for (let y = 40; y < 200; y += 14) {
-    ctx.fillStyle = random() > 0.5 ? '#3a2615' : '#1d130a';
+    ctx.fillStyle = random() > 0.5 ? '#2d2a23' : '#171612';
     ctx.fillRect(0, y, 512, 12);
   }
   for (let x = 12; x < 512; x += 64) {
-    ctx.fillStyle = '#5a3b20';
+    ctx.fillStyle = '#46331f';
     ctx.fillRect(x + random() * 14, 30, 13, 180);
     ctx.fillStyle = '#0a0603';
     ctx.fillRect(x + 27, 30, 8, 180);
   }
-  ctx.fillStyle = '#4d3219';
+  ctx.fillStyle = '#3a2c1c';
   ctx.fillRect(0, 36, 512, 12);
-  for (const [x, y, radius, alpha] of [[150, 96, 70, 0.5], [392, 104, 54, 0.34]]) {
+  for (const [x, y, radius, alpha, core, rim] of [[150, 96, 60, 0.42, '249,157,27', '150,84,30'], [392, 92, 60, 0.24, '160,168,158', '80,86,78']]) {
     const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    glow.addColorStop(0, `rgba(249,157,27,${alpha})`);
-    glow.addColorStop(0.3, `rgba(174,96,30,${alpha * 0.45})`);
-    glow.addColorStop(1, 'rgba(100,75,30,0)');
+    glow.addColorStop(0, `rgba(${core},${alpha})`);
+    glow.addColorStop(0.3, `rgba(${rim},${alpha * 0.45})`);
+    glow.addColorStop(1, `rgba(${rim},0)`);
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 512, 256);
   }
@@ -96,7 +96,7 @@ function createBackdrop() {
     out.fillRect(0, 0, w, h);
   });
   const backdrop = new THREE.Mesh(
-    new THREE.SphereGeometry(4, 40, 24),
+    new THREE.SphereGeometry(14, 40, 24),
     new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, toneMapped: false, depthWrite: false }),
   );
   backdrop.renderOrder = -2;
@@ -160,15 +160,15 @@ export function createRoom(scene) {
   lamp.shadow.bias = -0.0004;
   lamp.shadow.radius = 5;
 
-  const back = new THREE.DirectionalLight(0xf9a743, 0);
+  const back = new THREE.DirectionalLight(0xc9c6b4, 0);
   back.position.set(-0.5, 0.3, -1);
 
   // Lit air behind the machine: its outline reads against this glow.
   const haze = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: softDot([[0, 0.9], [0.25, 0.5], [0.6, 0.12], [1, 0]]), color: 0xb8702a,
+    map: softDot([[0, 0.9], [0.25, 0.5], [0.6, 0.12], [1, 0]]), color: 0x6f6a58,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
-  haze.scale.set(1.7, 1.15, 1);
+  haze.scale.set(2.3, 1.5, 1);
   haze.renderOrder = -1;
 
   const backdrop = createBackdrop();
@@ -180,7 +180,7 @@ export function createRoom(scene) {
     // Every level is 0..1.
     setLevels({ lamp: lampLevel, back: backLevel, haze: hazeLevel, room, dust: dustLevel }) {
       lamp.intensity = 11 * lampLevel;
-      back.intensity = 3.2 * backLevel;
+      back.intensity = 1.5 * backLevel;
       haze.material.opacity = hazeLevel;
       backdrop.material.color.setScalar(room);
       scene.environmentIntensity = 0.02 * backLevel + 0.13 * room;
@@ -188,7 +188,7 @@ export function createRoom(scene) {
     },
     // The glow always stays on the far side of the machine.
     faceCamera(camera) {
-      haze.position.set(-camera.position.x, 0, -camera.position.z).normalize().multiplyScalar(0.75).setY(0.24);
+      haze.position.set(-camera.position.x, 0, -camera.position.z).normalize().multiplyScalar(1.15).setY(0.2);
     },
   };
 }

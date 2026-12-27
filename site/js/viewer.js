@@ -5,11 +5,10 @@ import { createPlaceholder } from './placeholder.js';
 import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createRoom } from './room.js';
-import { INTRO_SECONDS, REST_LEVELS, introLevels, introTravel } from './intro.js';
+import { LAMP_SECONDS, MIN_DARK_SECONDS, REST_LEVELS, introDistance, introLevels, introStep } from './intro.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.08 };
-const INTRO_START = { theta: -0.35, phi: 1.4, distance: 1.6 }; // distance is a multiple of the home distance
+const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.047 };
 const DUST_SETTLES = 4; // seconds the dust keeps drifting after the last movement
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
@@ -36,7 +35,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 10);
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 30);
   const room = createRoom(scene);
   const model = createPlaceholder();
   scene.add(model);
@@ -104,19 +103,16 @@ export function createViewer(stage, pointLayer, { onChange }) {
 
   function updateIntro(dt) {
     if (!intro) return;
-    intro.time = Math.min(INTRO_SECONDS, intro.time + dt * (intro.skipped ? 6 : 1));
-    room.setLevels(introLevels(intro.time, intro.calm));
-    if (!intro.skipped && !intro.calm) {
-      const t = introTravel(intro.time);
-      const mix = (from, to) => from + (to - from) * t;
-      place({
-        target: HOME.target,
-        theta: mix(INTRO_START.theta, HOME.theta),
-        phi: mix(INTRO_START.phi, HOME.phi),
-        distance: homeDistance() * mix(INTRO_START.distance, 1),
-      });
+    const step = dt * (intro.skipped ? 5 : 1);
+    if (intro.lamp > 0 || (intro.loaded && (intro.skipped || intro.dark >= MIN_DARK_SECONDS))) {
+      intro.lamp = Math.min(LAMP_SECONDS, intro.lamp + step);
+    } else intro.dark += step;
+    room.setLevels(introLevels(intro));
+    if (!intro.skipped) {
+      place({ ...HOME, distance: homeDistance() * introDistance(intro) });
+      camera.position.y += introStep(intro);
     }
-    if (intro.time === INTRO_SECONDS) endIntro();
+    if (intro.lamp === LAMP_SECONDS) endIntro();
   }
 
   function endIntro() {
@@ -127,24 +123,24 @@ export function createViewer(stage, pointLayer, { onChange }) {
     stage.classList.remove('intro');
   }
 
-  // With reduced motion the page opens with light only and the camera stands still.
-  // Replay intro is an explicit request, so it always plays in full.
-  function playIntro({ requested = false } = {}) {
+  // `loaded` is a promise: the lamp stays off until it resolves.
+  function playIntro({ loaded = Promise.resolve() } = {}) {
     rotorView = false;
     machine.set('cover', false);
     machine.setAll(true);
     flight = null;
-    intro = { time: 0, skipped: false, calm: reducedMotion.matches && !requested };
-    if (intro.calm) place(HOME);
+    const run = { dark: 0, lamp: 0, loaded: false, skipped: false };
+    intro = run;
+    loaded.then(() => { run.loaded = true; });
     controls.enabled = false;
     controls.maxDistance = Infinity;
     stage.classList.add('intro');
     changed();
   }
 
-  // Any touch hands the machine over at once; the light catches up quickly.
+  // Any touch switches the lamp on and hands the machine over, once there is something to show.
   function skipIntro() {
-    if (!intro || intro.skipped) return;
+    if (!intro || intro.skipped || !intro.loaded) return;
     intro.skipped = true;
     controls.enabled = true;
     flyTo(HOME, 0.7);
@@ -166,7 +162,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
     const turned = controls.update();
     // Dust hangs still at rest, so an idle page draws nothing.
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
-    if (reducedMotion.matches && !(intro && !intro.calm)) dustTime = 0;
+    if (reducedMotion.matches && !intro) dustTime = 0;
     if (dustTime) room.moveDust(dt * Math.min(1, dustTime / 2));
     room.faceCamera(camera);
     renderer.render(scene, camera);
@@ -312,16 +308,16 @@ export function createViewer(stage, pointLayer, { onChange }) {
     invalidate();
   }).observe(stage);
 
-  room.setLevels(introLevels(0));
+  room.setLevels(introLevels({ dark: 0, lamp: 0 }));
   changed();
 
   return {
     renderer,
     playIntro,
     // Shows one frozen moment of the intro, for tuning it.
-    previewIntro(time) {
+    previewIntro(dark, lamp = 0) {
       if (!intro) this.playIntro();
-      intro.time = time;
+      Object.assign(intro, { dark, lamp });
       this.setActive(false);
       updateIntro(0);
       controls.update();
@@ -345,6 +341,7 @@ export function createViewer(stage, pointLayer, { onChange }) {
     frameListeners,
     // Read-only helpers for browser tests.
     cameraAngle: () => new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)),
+    lampLevel: () => (intro ? introLevels(intro).lamp : REST_LEVELS.lamp),
     screenPoint(name, at) {
       const point = model.getObjectByName(name).localToWorld(new THREE.Vector3(...at)).project(camera);
       const box = stage.getBoundingClientRect();
