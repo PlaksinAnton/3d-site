@@ -18,7 +18,6 @@ Stage 2: a working mock-up with a stand-in model. No build step, no dependencies
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
 | `site/js/materials.js` | Look of the model's materials, by name. |
 | `site/js/intro.js` | Timeline of the arrival from the dark. |
-| `site/js/placeholder.js` | Stand-in model. Replaced by the GLB in stage 3. |
 | `site/js/perf.js` | Local performance test: one six-second turn from the home view. |
 | `site/js/model-loader.js`, `model-parser.js` | Download the GLB files and unpack them (Meshopt, KTX2). |
 | `site/js/quality.js` | Starting quality for the device; lowers it when frames stay slow. |
@@ -52,7 +51,7 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 ## For stage 3
 
-- Swap `createPlaceholder()` for the GLB loader. Pass its promise to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
+- `app.js` passes the promise of the model to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
 - The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
 - `placePoints()` and `partUnder()` raycast against the whole model. With the real one, use simple invisible boxes.
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.

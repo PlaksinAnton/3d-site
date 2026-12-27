@@ -28,6 +28,7 @@ export function tuneMaterials(root, { outline = false } = {}) {
         }), { name: material.name }));
       }
       object.material = glass.get(material.name);
+      object.renderOrder = 2; // over the lettering, which is transparent too
     }
   });
 }

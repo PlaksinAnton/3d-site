@@ -1,5 +1,5 @@
 // Opening and closing of the case. Knows node names only, so it works the same
-// for the placeholder and for the real model.
+// for any version of the model.
 const DEG = Math.PI / 180;
 const SPEED = { lid: 1.1, flap: 1.5, cover: 1.4, cables: 2.6 }; // full travels per second
 const ROTORS = ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'];
