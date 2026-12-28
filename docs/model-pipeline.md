@@ -37,7 +37,7 @@ node compare.mjs mobile home,rotors lit    # pictures next to the source, needs 
 ## What each step does
 
 1. **Read** (`source.mjs`). The source is cut into 1,895 parts, each with the group it moves with.
-2. **Draw anew** (`redesign.mjs`, `shapes.mjs`). Keys, lamp windows, bulbs, jacks, slotted screws, rotors, reflector, entry disc, the cover plate and the hinge of the front are new shapes with real bevels. The other parts stay and lose only triangles that move the surface by less than 0.08 mm (phone) or 0.01 mm (computer) (`simplify.mjs`).
+2. **Draw anew** (`redesign.mjs`, `loom.mjs`, `shapes.mjs`). Keys, lamp windows, bulbs, jacks, slotted screws, rotors, reflector, entry disc, the cover plate and the hinge of the front are new shapes with real bevels. The other parts stay and lose only triangles that move the surface by less than 0.08 mm (phone) or 0.01 mm (computer) (`simplify.mjs`).
 3. **Materials** (`surfaces.py`). Paint, polished metal, satin metal, bakelite, wood and its cut ends are small squares that repeat without a seam. They give 6 to 50 pixels per millimetre. The wood is a photograph of real oak: [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01), Poly Haven, CC0.
 4. **Wear** (`bake.mjs`, `bake.py`). Blender bakes one shared picture: red is shade between parts, green lies along rubbed edges, blue lies in corners where dirt gathers.
 5. **Text** (`labels.mjs`). Each line is a flat patch. The texture holds the distance to the edge of the letters, so they stay clean at any size. The numbers of the rotors use the same sheet with a material of their own, which cuts them into the metal.
@@ -50,12 +50,14 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 - **Repeating materials instead of one big atlas.** An atlas sharp enough for a close view of everything would need hundreds of megabytes on the video card.
 - **Round things are drawn once and copied (technique 4).** So a key can have 48 sides on phones and 128 on computers, and the file barely grows.
 - **The red cylinders of the rotors are gone.** They cut into the ratchet. In their place is a flat spring with a red triangle that points at the number.
-- **Looks checked against photographs of a real Enigma I** ([Crypto Museum](https://www.cryptomuseum.com/crypto/enigma/i/)): number rings of nickel silver with black figures, aluminium thumbwheels, black ratchets, a metal reflector with a red B, plain lamp windows without bright rims, flat white bulbs on a red-brown board, wrinkle paint. The photographs were only looked at; nothing of them is in the files.
+- **Looks checked against photographs of a real Enigma I** ([Crypto Museum](https://www.cryptomuseum.com/crypto/enigma/i/)): number rings of nickel silver with black figures, aluminium thumbwheels, black ratchets, a metal reflector with a red B, engraved and filled with paint, plain lamp windows without bright rims, flat white bulbs on a red-brown board, wrinkle paint. The photographs were only looked at; nothing of them is in the files.
 - **Rotors in the order of the real machine:** number ring, bare drum with the red triangle, thumbwheel, ratchet. The source has the ring on the right. The cover is redrawn to match: windows 7.6 mm left of the middle of each rotor, slots 7.6 mm right of it. The axes of the rotors have not moved.
 - **The front hangs on a piano hinge along its whole lower edge**, as in the photographs. The source had it on loose rails. The node `Case_Flap` now sits on the pin of the hinge.
 - **The case stands flat on the table.** The four feet of the source are gone, the photographs show none; the lowest point is y = 0.
 - **Boards show rings and pores where they are cut**, on the finger joints too. The grain of a board runs along its length; faces across it get `Enigma_EndGrain`.
 - **Metal has no stains.** Soft spots looked like mould or zinc coating. Wear is scratches, rubbed edges and dirt in corners only.
+- **The wires behind the rotors are one laced loom** (`loom.mjs`). In the source they ran through the bracket of the entry disc. Now each of the 26 leaves an eyelet on the back of the disc, keeps its own lane round the disc and along the floor, and ends behind a jack. The museum photographs show wires bound together too; the red and pale colours come from the source.
+- **Cables end in the sleeves of their plugs.** In the lowest row the sleeve looks forward, because downwards it stuck into the floor of the case.
 - **Worn edges are broken up by the pattern of the material.** Otherwise they look like a painted line.
 - **Plugs and cables have materials of their own.** They bend and dissolve when the front closes.
 - **No baked light (technique 3).** The lid, flap and cover move and the lamp switches on, so painted shadows would stay in the wrong place. Shade between parts is baked, because it depends little on the lamp.
@@ -71,7 +73,7 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 
 `Enigma` holds `Body` (everything fixed) and the moving nodes of the model contract, with the places and turns of the source, except the hinge of the front and the height of the whole. Meshes hang below them as `<name>_Mesh`, `<name>_Numbers` on rotors and `<name>_All` for copies. The scale of those lower nodes belongs to the compression, so move only the upper ones.
 
-Materials: `Enigma_Wood`, `Enigma_EndGrain`, `Enigma_Paint`, `Enigma_Metal`, `Enigma_Satin`, `Enigma_Bakelite`, `Enigma_Cable`, `Enigma_Plug` (two of them, resin and metal), `Enigma_Label`, `Enigma_Engraving`, `Glass_Window`, `Glass_Bulb`, `Filter_Green`. The colour of metal, satin and bakelite sits in the vertices.
+Materials: `Enigma_Wood`, `Enigma_EndGrain`, `Enigma_Paint`, `Enigma_Metal`, `Enigma_Satin`, `Enigma_Bakelite`, `Enigma_Cable`, `Enigma_Wire`, `Enigma_Plug` (two of them, resin and metal), `Enigma_Label`, `Enigma_Engraving`, `Glass_Window`, `Glass_Bulb`, `Filter_Green`. The colour of metal, satin, bakelite and wires sits in the vertices.
 
 `enigma-case.glb` has the root `Enigma` with one mesh `Case` (`Case_Wood`, `Case_EndGrain`, `Case_Fittings`): only the outside of the closed box, in the same place and size.
 

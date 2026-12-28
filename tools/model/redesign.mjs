@@ -2,6 +2,7 @@
 // everything is made of. Gives a list of shapes; a shape that repeats is listed once with all its places.
 import { BODY, bounds, readSource } from './source.mjs';
 import { isText } from './labels.mjs';
+import { WIRE, loom, wireShape } from './loom.mjs';
 import { simplify } from './simplify.mjs';
 import { IDENTITY, circle, lathe, merge, move, placed, plate, scale, times, tube, turn } from './shapes.mjs';
 
@@ -17,7 +18,7 @@ const TINT = {
   black: [0.030, 0.026, 0.023], brown: [0.060, 0.031, 0.017], leather: [0.13, 0.055, 0.024], thread: [0.55, 0.44, 0.24],
   red: [0.33, 0.016, 0.011], cream: [0.84, 0.76, 0.58], film: [0.075, 0.062, 0.043], rubber: [0.020, 0.019, 0.018],
   aluminium: [0.80, 0.80, 0.79], silver: [0.80, 0.77, 0.70], milk: [0.56, 0.57, 0.55], board: [0.066, 0.024, 0.015], sheet: [0.026, 0.026, 0.031],
-  wireRed: [0.36, 0.03, 0.02], wireGrey: [0.17, 0.155, 0.13],
+  wireRed: [0.30, 0.028, 0.018], wireGrey: [0.34, 0.29, 0.20],
 };
 const SURFACE = { nickel: 'metal', steel: 'metal', brass: 'metal', tungsten: 'metal', aluminium: 'satin', silver: 'satin' }; // the rest is bakelite
 
@@ -150,13 +151,9 @@ function reflector() {
   const pins = [];
   const pin = turned([[2.0, 0], [2.0, 0.3, 0.1], [1.3, 0.3], [1.3, 1.2, 0.5], [0, 1.8]], { segments: 14, tile: TILE.metal, steps: 1 });
   for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; pins.push(placed(pin, times(move(-70.6, 26 * cos(a), 26 * sin(a)), DOWN))); }
-  // The letter B, laid round the drum in red enamel.
-  const letter = [[[-2.2, -3.4], [-2.2, 3.4]], [[-2.2, 3.4], [0.2, 3.4], [1.5, 2.8], [1.8, 1.8], [1.4, 0.7], [0.2, 0.2], [-2.2, 0.2]], [[0.2, 0.2], [1.7, -0.4], [2.2, -1.6], [1.8, -2.8], [0.4, -3.4], [-2.2, -3.4]]];
-  const red = letter.map((line) => tube(line.map(([x, up]) => { const a = 0.62 - up / 38; return [x - 87, 38.05 * cos(a), 38.05 * sin(a)]; }), 0.36, { sides: 6, tile: 4 }));
   return [
     { ...lookOf('silver'), shape: placed(turned([[9, -99], [37.2, -99, 0.4], [38, -98.2, 0.6], [38, -73.4, 0.4], [37, -73]], { segments: round(128 * dense), tile: TILE.metal, grain: 'flat' }), DOWN) },
     { ...lookOf('black'), shape: placed(turned([[37, -73.4], [37, -71.4, 0.6], [36.2, -70.6, 0.4], [9, -70.6]], { segments: round(96 * dense), tile: TILE.bakelite, grain: 'flat' }), DOWN) },
-    { ...lookOf('red'), shape: merge(red) },
     { ...lookOf('brass'), shape: merge(pins) },
   ];
 }
@@ -165,6 +162,9 @@ function entryDisc() {
   const contacts = [];
   const contact = turned([[2.1, 0], [2.1, 0.6, 0.2], [0.8, 0.7, 0.3], [0, 0.55]], { segments: 14, tile: TILE.metal, steps: 1 });
   for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; contacts.push(placed(contact, times(move(45, 26 * cos(a), 26 * sin(a)), turn('z', PI / 2)))); }
+  // Small brass eyelets on the back, where the wires come out.
+  const eyelet = turned([[WIRE + 0.75, 0], [WIRE + 0.7, 0.3, 0.12], [WIRE + 0.1, 0.45, 0.1], [WIRE + 0.05, 0]], { segments: 16, tile: TILE.metal, steps: 1 });
+  for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; contacts.push(placed(eyelet, times(move(59, 26 * cos(a), 26 * sin(a)), DOWN))); }
   return [
     { ...lookOf('black'), shape: placed(turned([[9, 45], [35, 45, 0.4], [36, 46, 0.6], [36, 58, 0.6], [35, 59, 0.4], [9, 59]], { segments: round(96 * dense), tile: TILE.bakelite, grain: 'flat' }), DOWN) },
     { ...lookOf('brass'), shape: merge(contacts) },
@@ -264,8 +264,19 @@ function wrap(shape, tile, shift = [0, 0], wanted = () => true) {
 const sizeOf = (part) => { const { min, max } = bounds(part.position); return max.map((v, k) => (v - min[k]) * mm); };
 const middleOf = (part) => { const { min, max } = bounds(part.position); return max.map((v, k) => ((v + min[k]) / 2) * mm); };
 
-// The line through the middle of a cable of the source, with even steps.
-function cablePath(part, count) {
+// The sleeve of a plug, where its cable comes out, points down. In the lowest row it would stick into the floor
+// of the case, and the source let the cable out through the side of the plug. There the sleeve looks to the viewer.
+const isSleeve = (part) => part.group.startsWith('Cable_') && part.material === 'Enigma_Parts' && part.index.length === 336 * 3;
+function sleeveOf(part, groups) {
+  const [x, y, z] = middleOf(part), low = groups[part.group].translation[1] * mm + y - 3 < 8;
+  if (!low) return { mouth: [x, y - 3, z], out: [0, -1, 0], place: IDENTITY };
+  const middle = [x, y + 6.4, z + 8.7];
+  return { mouth: [x, middle[1], middle[2] + 3], out: [0, 0, 1], place: times(move(...middle), turn('x', -PI / 2), move(-x, -y, -z)) };
+}
+
+// The line through the middle of a cable of the source, with even steps. Its last rings are disordered in the source,
+// so the end is drawn anew into the sleeve of its plug.
+function cablePath(part, count, sleeves) {
   const rings = new Map(), sides = 14;
   // The first 14 points close the end; after that the skin repeats ring by ring, and equal places are one point.
   const seen = new Set(), points = [];
@@ -274,7 +285,16 @@ function cablePath(part, count) {
     if (!seen.has(k)) { seen.add(k); points.push(p); }
   }
   for (let i = 0; i + sides <= points.length; i += sides) rings.set(i, [0, 1, 2].map((k) => points.slice(i, i + sides).reduce((s, p) => s + p[k], 0) / sides));
-  const line = [...rings.values()], lengths = [0];
+  const line = [...rings.values()], away = (a, b) => hypot(...a.map((v, k) => v - b[k])), last = line.at(-1);
+  const { mouth, out } = sleeves.sort((a, b) => away(a.mouth, last) - away(b.mouth, last))[0];
+  while (away(line.at(-1), mouth) < (out[2] ? 17 : 11)) line.pop();
+  const from = line.at(-1), start = from.map((v, k) => v - line.at(-3)[k]), pull = away(from, mouth) * 1.1, speed = pull / hypot(...start);
+  for (let i = 1; i <= 16; i++) {
+    const t = i / 16, a = 2 * t ** 3 - 3 * t ** 2 + 1, b = t ** 3 - 2 * t ** 2 + t, c = -2 * t ** 3 + 3 * t ** 2, d = t ** 3 - t ** 2;
+    line.push(from.map((v, k) => a * v + b * start[k] * speed + c * mouth[k] - d * out[k] * pull));
+  }
+  line.push(mouth.map((v, k) => v - out[k] * 7));
+  const lengths = [0];
   for (let i = 1; i < line.length; i++) lengths.push(lengths[i - 1] + hypot(...line[i].map((v, k) => v - line[i - 1][k])));
   const total = lengths.at(-1);
   if (Math.max(...lengths.slice(1).map((v, i) => v - lengths[i])) > 12) throw new Error(`${part.id}: the rings of the cable were not found`);
@@ -301,7 +321,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
 
   for (const part of parts) {
     const size = sizeOf(part), middle = middleOf(part), triangles = part.index.length / 3, { node, group, material } = part;
-    if (slots.includes(part) || material === 'Metal_Plain') continue;
+    if (slots.includes(part) || material === 'Metal_Plain' || node === 'Wiring') continue;
     if (/^(Entry_Disc|Reflector|Spindle)$/.test(node)) continue;
     if (node === 'Cover' && size[0] > 240) {
       random(); random();
@@ -331,16 +351,16 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
       continue;
     }
     if (material === 'Enigma_Cable') {
-      out.push({ name: node, surface: 'cable', shape: tube(cablePath(part, rings), 1.75, { sides: 12 * dense, tile: TILE.cable, around: 1 }), places: [at(group, IDENTITY)] });
+      out.push({ name: node, surface: 'cable', shape: tube(cablePath(part, rings, parts.filter((p) => p.group === group && isSleeve(p)).map((p) => sleeveOf(p, source.groups))), 1.75, { sides: 12 * dense, tile: TILE.cable, around: 1 }), places: [at(group, IDENTITY)] });
       continue;
     }
-    const wire = { Wire_Red: 'wireRed', Wire_Grey: 'wireGrey' }[material];
     const board = node === 'Lamp_Board' && size[0] > 200;
     const film = node === 'Letter_Film' && material === 'Enigma_Paint';
     const surface = board || film ? undefined : { Enigma_Wood: 'wood', Enigma_Paint: 'paint', Glass_Window: 'glass', Filter_Green: 'filter' }[material];
-    const look = surface ? { surface } : lookOf(wire) && wire ? lookOf(wire) : board ? lookOf('board') : film ? lookOf('sheet') : lookFrom(colour(part), node, size);
-    const slim = simplify(part, wire ? detail * 3 : detail);
-    const shape = { ...slim, position: slim.position.map((v) => v * mm) };
+    const look = surface ? { surface } : board ? lookOf('board') : film ? lookOf('sheet') : lookFrom(colour(part), node, size);
+    const slim = simplify(part, detail);
+    const grown = { ...slim, position: slim.position.map((v) => v * mm) };
+    const shape = isSleeve(part) ? placed({ ...grown, normal: grown.normal ?? new Float32Array(grown.position.length) }, sleeveOf(part, source.groups).place) : grown;
     if (!shape.index.length) continue;
     const shift = [random(), random()], name = part.id.replaceAll('/', '_'), here = [at(group, IDENTITY)];
     if (surface === 'wood') {
@@ -363,6 +383,9 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
   add('Spindle', spindle(), [at(BODY, axis)]);
   add('Reflector', reflector(), [at(BODY, axis)]);
   add('EntryDisc', entryDisc(), [at(BODY, axis)]);
+  const { wires, cords } = loom();
+  wires.forEach(({ line }, i) => add(`Wire_${i}`, [{ surface: 'wire', tint: TINT[i % 4 === 1 ? 'wireRed' : 'wireGrey'].map((v) => v * (0.85 + 0.3 * random())), shape: wireShape(line, 6 * dense) }], [at(BODY, IDENTITY)]));
+  add('WireCord', [{ ...lookOf('leather'), shape: merge(cords) }], [at(BODY, IDENTITY)]);
   return { source, pieces: out };
 }
 

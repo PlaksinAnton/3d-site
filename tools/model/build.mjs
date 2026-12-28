@@ -26,11 +26,11 @@ const VARIANTS = {
   // The best picture, whatever it weighs. Every device loads this one until the look is approved.
   desktop: { shape: { detail: 0.01, segments: 128, bulbs: 64, fine: 5, rings: 64 }, wood: 3072, tile: 2048, orm: 1024, normal: 2048, woodNormal: 2048, wear: 4096, wearQuality: 255, label: 4096, quality: 255, fine: true },
 };
-const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', end: 'Enigma_EndGrain', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
+const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', end: 'Enigma_EndGrain', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', wire: 'Enigma_Wire', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
 const FILES = { end: 'endgrain' };
 const CLEAR = ['glass', 'bulb', 'filter'];
 const mm = 1000;
-const rank = (key) => (CLEAR.includes(key) ? 2 : key === 'label' ? 1 : 0);
+const rank = (key) => (CLEAR.includes(key) ? 2 : key === 'label' || key === 'engraving' ? 1 : 0);
 
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -68,11 +68,16 @@ async function buildModel(name, settings) {
     if (surface === 'glass') return made.setBaseColorFactor([1, 1, 1, 0.12]).setRoughnessFactor(0.04).setMetallicFactor(0).setAlphaMode('BLEND');
     if (surface === 'bulb') return made.setBaseColorFactor([1, 1, 1, 0.18]).setRoughnessFactor(0.02).setMetallicFactor(0).setAlphaMode('BLEND');
     if (surface === 'filter') return made.setBaseColorFactor([0.004, 0.09, 0.02, 0.85]).setRoughnessFactor(0.12).setMetallicFactor(0).setAlphaMode('BLEND');
-    if (surface === 'cable') {
+    if (surface === 'cable' || surface === 'wire') {
       const image = (kind) => model.source.document.getRoot().listTextures().find((t) => t.getName() === `Enigma_Cable_${kind}`).getImage();
-      made.setBaseColorTexture(texture('cable_color', await resize(image('BaseColor'), 256), { srgb: true, quality: 255 }))
-        .setMetallicRoughnessTexture(texture('cable_orm', await resize(image('ORM'), 256), { srgb: false, quality: 200 }))
-        .setNormalTexture(texture('cable_normal', await resize(image('Normal'), 256), { srgb: false, quality: 'uastc' })).setMetallicFactor(0);
+      const shared = maps.cable ??= {
+        orm: texture('cable_orm', await resize(image('ORM'), 256), { srgb: false, quality: 200 }),
+        normal: texture('cable_normal', await resize(image('Normal'), 256), { srgb: false, quality: 'uastc' }),
+      };
+      // The wires inside have the same weave, pale, so that each can have a colour of its own.
+      const weave = surface === 'cable' ? image('BaseColor') : await sharp(image('BaseColor')).greyscale().linear(3.2, 0).toColourspace('srgb').png().toBuffer();
+      made.setBaseColorTexture(texture(`${surface}_color`, await resize(weave, 256), { srgb: true, quality: 255 }))
+        .setMetallicRoughnessTexture(shared.orm).setNormalTexture(shared.normal).setMetallicFactor(0);
     } else {
       const { color, orm, normal } = await tile(surface);
       made.setBaseColorTexture(color).setMetallicRoughnessTexture(orm).setNormalTexture(normal).setMetallicFactor(surface === 'metal' || surface === 'satin' ? 1 : 0);
@@ -129,7 +134,7 @@ function distances(field, size, test) {
 }
 
 function tinted(piece) {
-  const count = piece.shape.position.length / 3, wanted = piece.surface === 'metal' || piece.surface === 'satin' || piece.surface === 'bakelite';
+  const count = piece.shape.position.length / 3, wanted = ['metal', 'satin', 'bakelite', 'wire'].includes(piece.surface);
   if (!wanted) return piece.shape;
   const color = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) color.set(piece.tint, i * 3);
@@ -163,7 +168,7 @@ async function assemble(document, { source, pieces }, labels, material, label, e
   const meshOf = async (name, entries, plug) => {
     const mesh = document.createMesh(name);
     for (const [surface, same] of [...Map.groupBy(entries, (e) => e.surface)].sort(([a], [b]) => rank(a) - rank(b))) {
-      mesh.addPrimitive(primitive(same.map((e) => e.shape), surface === 'label' ? (name === 'Rotor_Numbers' ? engraving : label) : await material(surface, plug && surface !== 'cable'), CLEAR.includes(surface)));
+      mesh.addPrimitive(primitive(same.map((e) => e.shape), surface === 'label' ? label : surface === 'engraving' ? engraving : await material(surface, plug && surface !== 'cable'), CLEAR.includes(surface)));
     }
     return mesh;
   };
@@ -177,7 +182,7 @@ async function assemble(document, { source, pieces }, labels, material, label, e
         const shape = tinted(p);
         return p.places.filter((at) => at.group === group).map(({ matrix }) => ({ surface: p.surface, shape: placed(shape, matrix) }));
       });
-      const letters = labels.meshes.filter((m) => m.group === (rotor(group) ? 'Rotor_Right' : group)).map((m) => ({ surface: 'label', shape: { ...m, position: m.position.map((v) => v * mm) } }));
+      const letters = labels.meshes.filter((m) => m.group === (rotor(group) ? 'Rotor_Right' : group)).map((m) => ({ surface: m.engraved ? 'engraving' : 'label', shape: { ...m, position: m.position.map((v) => v * mm) } }));
       if (rotor(group)) numbers = await meshOf('Rotor_Numbers', letters); else entries.push(...letters);
       const mesh = await meshOf(rotor(group) ? 'Rotor' : group, entries, group.startsWith('Cable_'));
       if (rotor(group)) rotorMesh = mesh;

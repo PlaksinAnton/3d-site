@@ -105,6 +105,8 @@ export function engrave(material) {
         float lost = smoothstep(0.55, 0.66, crumbs + 0.14 * (1.0 - smoothstep(0.0, 7.0, inside_)) + 0.4 * (grit(spot * 0.013) - 0.5));
         vec3 paint_ = vec3(0.045, 0.042, 0.037) * (0.6 + 1.1 * grit(spot * 0.12));
         diffuseColor.rgb = mix(mix(vec3(0.10, 0.085, 0.065), vec3(0.74, 0.71, 0.65), slope), mix(paint_, vec3(0.30, 0.27, 0.22), lost), ink);
+        // Red paint keeps better and is whole, with dirt in the cut around it.
+        if (vColor.r > vColor.g * 6.0) { lost *= 0.35; diffuseColor.rgb = mix(vec3(0.16), vec3(0.8 + 0.4 * grit(spot * 0.12)) * (1.0 - 0.5 * lost), ink); }
         diffuseColor.a = max(max(ink * mix(0.96, 0.5, lost), slope * 0.9 * (1.0 - ink)), grime * near);
         float cut = -0.00018 * smoothstep(-4.5, 3.5, inside_) * near; // metres`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(0.30, mix(0.85, 0.55, lost), ink);')
