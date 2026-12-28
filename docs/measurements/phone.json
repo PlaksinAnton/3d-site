@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-28",
+  "device": "Antony's Android phone, model not recorded, charging, Wi-Fi, page opened in the Claude app",
+  "runs": 1,
+  "canvas": "720 x 1426",
+  "before": { "averageFps": 89, "slowest1PercentFps": 40, "calls": 672, "triangles": 1843276, "textureMB": 829, "filesMB": 14, "modelReadySeconds": 3.4 },
+  "after": { "averageFps": 119, "slowest1PercentFps": 73, "calls": 41, "triangles": 150370, "textureMB": 16, "filesMB": 4.62, "modelReadySeconds": 1.0 }
+}

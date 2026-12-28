@@ -17,7 +17,7 @@ Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so 
 | Draw calls while a part moves, with shadows | 672 | 69 | 69 |
 | Triangles while a part moves, with shadows | 1,843,000 | 292,000 | 499,000 |
 | First text or picture, simulated 10 Mbit/s | not comparable | 0.3 s | 0.3 s |
-| Frame rate | not measured | not measured | not measured |
+| Frame rate | see below | see below | not measured |
 
 "After" was measured on 27 December 2026, raw numbers in `docs/measurements/after.json`. Without compression the version "before" sends 16.0 MB.
 
@@ -26,6 +26,21 @@ Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so 
 - "Before": one frame draws the model three times: once for the shadow, once behind the glass, once for the picture. The model itself has 613,000 triangles in 92 meshes.
 - Texture memory is width × height × 4 bytes plus a third for mip levels. It includes the table, room and dust, about 7 MB. Render targets are not counted.
 - In the mock-up the points on the model are tested against every triangle in each frame. With the full model this took 11.5 ms per frame on the build machine, most of a 16.7 ms frame. It belongs to "before" and makes its frame rate worse.
+
+## On a real phone (28 December 2026)
+
+Antony's Android phone, "Measure performance", one run of each version. Numbers: `docs/measurements/phone.json`.
+
+| | Before | After |
+| --- | --- | --- |
+| Average frame rate | 89 fps | 119 fps |
+| Slowest 1% of frames | 40 fps | 73 fps |
+| Texture memory (calculated on the phone) | 829 MB | 16 MB |
+| Model ready after | 3.4 s | 1.0 s |
+
+- 119 fps is probably the limit of a 120 Hz screen, so the real reserve may be larger.
+- "Model ready after" is only a hint: the private preview packs files differently, and it is not known what was already in the cache.
+- This phone is fast: even "before" stays above 30 fps. Not checked: slower phones, Safari on iPhone, heating during long use.
 
 ## How to repeat
 
