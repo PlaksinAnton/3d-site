@@ -52,8 +52,8 @@ async function buildModel(name, settings) {
   // Few rays per point leave grain in the baked picture; it would look like mottled dirt on clean metal.
   const wear = texture('Enigma_Wear', await readPixels(await sharp(wearFile).median(3).png({ compressionLevel: 1 }).toBuffer()), { srgb: false, quality: settings.wearQuality });
   const maps = {};
-  // The cut ends of boards are small, half the size holds all of their rings and pores.
-  const size = (surface, wood, other) => (surface === 'wood' ? settings[wood] : surface === 'end' ? settings[other] / 2 : settings[other]);
+  // The cut ends of boards are small, half the size holds all of their rings and pores. Satin metal is smooth: its relief needs no more either.
+  const size = (surface, wood, other) => (surface === 'wood' ? settings[wood] : surface === 'end' || (surface === 'satin' && other === 'normal') ? settings[other] / 2 : settings[other]);
   const tile = async (surface) => (maps[surface] ??= {
     color: texture(`${surface}_color`, await resize(`${TILES}${FILES[surface] ?? surface}_color.png`, size(surface, 'wood', 'tile')), { srgb: true, quality: settings.quality }),
     orm: texture(`${surface}_orm`, await resize(`${TILES}${FILES[surface] ?? surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
@@ -229,10 +229,11 @@ function fitTiles(document) {
 }
 
 function quaternion(m) {
-  const trace = m[0] + m[5] + m[10];
-  const q = trace > -0.99
-    ? [m[6] - m[9], m[8] - m[2], m[1] - m[4], 1 + trace]
-    : [1 + m[0] - m[5] - m[10], m[1] + m[4], m[8] + m[2], m[6] - m[9]];
+  const x = m[0], y = m[5], z = m[10];
+  // The largest of the four parts is found first, so that a half turn about any axis is safe.
+  const rows = [[1 + x - y - z, m[1] + m[4], m[8] + m[2], m[6] - m[9]], [m[1] + m[4], 1 - x + y - z, m[6] + m[9], m[8] - m[2]],
+    [m[8] + m[2], m[6] + m[9], 1 - x - y + z, m[1] - m[4]], [m[6] - m[9], m[8] - m[2], m[1] - m[4], 1 + x + y + z]];
+  const q = rows.reduce((best, row, i) => (row[i] > best[0] ? [row[i], row] : best), [0])[1];
   const l = Math.hypot(...q);
   return q.map((v) => v / l);
 }

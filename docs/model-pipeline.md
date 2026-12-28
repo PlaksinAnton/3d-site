@@ -10,11 +10,11 @@ Measured on the files with `node check.mjs desktop mobile`, unless marked otherw
 
 | | Source | Phone | Computer | Closed case |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 5.83 MB | 23.63 MB | 0.12 MB |
-| Triangles drawn | 613,190 | 362,412 | 1,276,647 | 5,415 |
-| Draw commands, model only | 222 | 57 | 66 | 3 |
+| File | 13.26 MB | 5.83 MB | 23.33 MB | 0.12 MB |
+| Triangles drawn | 613,190 | 362,412 | 1,370,059 | 5,415 |
+| Draw commands, model only | 222 | 57 | 67 | 3 |
 | Textures | 12 | 17 | 24 | 3 |
-| Memory for textures (calculated) | about 820 MB | 14 MB | 74 MB | 4 MB |
+| Memory for textures (calculated) | about 820 MB | 14 MB | 70 MB | 4 MB |
 
 **On 2026-12-28 every device loads the computer version.** The look comes first; lighter versions follow once it is approved. The phone file is still the look before the comparison with photographs and must be rebuilt before use.
 
@@ -37,11 +37,11 @@ node compare.mjs mobile home,rotors lit    # pictures next to the source, needs 
 ## What each step does
 
 1. **Read** (`source.mjs`). The source is cut into 1,895 parts, each with the group it moves with.
-2. **Draw anew** (`redesign.mjs`, `loom.mjs`, `drape.mjs`, `shapes.mjs`). Keys, lamp windows, bulbs, jacks, slotted screws, rotors, reflector, entry disc, the cover plate and the hinge of the front are new shapes with real bevels. The other parts stay and lose only triangles that move the surface by less than 0.08 mm (phone) or 0.01 mm (computer) (`simplify.mjs`).
+2. **Draw anew** (`redesign.mjs`, `stepping.mjs`, `loom.mjs`, `drape.mjs`, `shapes.mjs`). Keys, lamp windows, bulbs, jacks, slotted screws, rotors, reflector, entry disc, the cover plate and the hinge of the front are new shapes with real bevels. The other parts stay and lose only triangles that move the surface by less than 0.08 mm (phone) or 0.01 mm (computer) (`simplify.mjs`).
 3. **Materials** (`surfaces.py`). Paint, polished metal, satin metal, bakelite, wood and its cut ends are small squares that repeat without a seam. They give 6 to 50 pixels per millimetre. The wood is a photograph of real oak: [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01), Poly Haven, CC0.
 4. **Wear** (`bake.mjs`, `bake.py`). Blender bakes one shared picture: red is shade between parts, green lies along rubbed edges, blue lies in corners where dirt gathers.
 5. **Text** (`labels.mjs`). Each line is a flat patch. The texture holds the distance to the edge of the letters, so they stay clean at any size. The numbers of the rotors use the same sheet with a material of their own, which cuts them into the metal.
-6. **Join** (`build.mjs`). One mesh per material inside each moving group. Keys, windows, bulbs and jacks are stored once and drawn 26 times by one command (`EXT_mesh_gpu_instancing`). The three rotors share one mesh.
+6. **Join** (`build.mjs`). One mesh per material inside each moving group. Keys, windows, lamp collars, bulbs and jacks are stored once and drawn 26 times by one command (`EXT_mesh_gpu_instancing`). The three rotors share one mesh.
 
 The site finishes the look in `site/js/surface.js`: it mixes in worn edges and dirt, cuts out the letters, engraves the numbers of the rotors with half-lost black paint and gives glass its bright rim. Without this file the letters are not readable.
 
@@ -58,6 +58,10 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 - **Metal has no stains.** Soft spots looked like mould or zinc coating. Wear is scratches, rubbed edges and dirt in corners only.
 - **The wires behind the rotors are one laced loom** (`loom.mjs`). In the source they ran through the bracket of the entry disc. Now each of the 26 leaves an eyelet on the back of the disc, keeps its own lane round the disc and along the floor, and ends behind a jack. The museum photographs show wires bound together too; the red and pale colours come from the source.
 - **Cables end in the sleeves of their plugs.** In the lowest row the sleeve looks forward, because downwards it stuck into the floor of the case. `drape.mjs` lets the six cables settle on the open board: they rest on it, cross over each other and bend with a radius of 4 mm or more. In the source they ran through each other.
+- **The stepping mechanism stands behind the rotors** (`stepping.mjs`), as in the photographs. The source had three loose hooks in front of them. Now three pawls turn on a shaft, their chisels 0.6 mm from the ratchets (the position with no key pressed) and their tails on round feet. Rollers on sprung levers rest on the thumbwheels, a black comb keeps the levers apart, and two side plates carry it all.
+- **The cover has an inside.** Under the windows lies one film with a cream back; a black mask with 26 collars (`Collar_All`) holds it, one collar round each lamp. Checked against photographs of the lids of an Enigma D and an Enigma K; none of the lid of an Enigma I from below was found.
+- **Nothing floats.** Every part was tested for contact with its neighbours (within 0.35 mm). The catches of the lid now touch their plates, the lamp board stands on posts, the bars under the keys reach the walls. Keys touch nothing on purpose: they need a gap to move.
+- **Half turns are safe.** Lamp B was missing because its random turn was close to 180 degrees, and turning that matrix into a quaternion divided by zero.
 - **Worn edges are broken up by the pattern of the material.** Otherwise they look like a painted line.
 - **Plugs and cables have materials of their own.** They bend and dissolve when the front closes.
 - **No baked light (technique 3).** The lid, flap and cover move and the lamp switches on, so painted shadows would stay in the wrong place. Shade between parts is baked, because it depends little on the lamp.
