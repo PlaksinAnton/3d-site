@@ -1,7 +1,9 @@
 // Opening and closing of the case. Knows node names only, so it works the same
 // for any version of the model.
+import { createCables } from './cables.js';
+
 const DEG = Math.PI / 180;
-const SPEED = { lid: 1.1, flap: 1.5, cover: 1.4, cables: 2.6 }; // full travels per second
+const SPEED = { lid: 1.1, flap: 1.5, cover: 1.4, cables: 0.85 }; // full travels per second
 const ROTORS = ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'];
 const ROTOR_STEP = (Math.PI * 2) / 26;
 const ease = (t) => t * t * (3 - 2 * t);
@@ -23,13 +25,8 @@ export class MachineState {
       return found;
     };
     const cables = [1, 2, 3, 4, 5, 6].map((i) => node(`Cable_${i}`));
-    const cableMaterials = new Set();
-    for (const cable of cables) {
-      cable.userData.homeZ = cable.position.z;
-      cable.traverse((o) => { for (const m of [o.material ?? []].flat()) cableMaterials.add(m); });
-    }
     this.nodes = {
-      lid: node('Case_Lid'), flap: node('Case_Flap'), cover: node('Cover'), cables, cableMaterials,
+      lid: node('Case_Lid'), flap: node('Case_Flap'), cover: node('Cover'), setCablesGone: createCables(cables),
       rotors: Object.fromEntries(ROTORS.map((name) => [name, node(name)])),
     };
     this.apply();
@@ -48,6 +45,14 @@ export class MachineState {
     this.set('flap', open);
   }
 
+  // Puts lid, flap and cables there at once, without the movement.
+  jumpTo(open) {
+    this.goal.cover = 0;
+    this.setAll(open);
+    Object.assign(this.now, { lid: this.goal.lid, flap: this.goal.flap, cables: this.goal.flap, cover: 0 });
+    this.apply();
+  }
+
   stepRotor(name) { this.rotors[name].goal += ROTOR_STEP; }
 
   // Moves everything towards its goal. Returns true while something still moves.
@@ -63,8 +68,8 @@ export class MachineState {
     // Parts wait for whatever is in their way.
     if (goal.lid || now.cover < 0.02) move('lid', goal.lid);
     if (!goal.cover || now.lid > 0.6) move('cover', goal.cover);
-    if (goal.flap || now.cables < 0.02) move('flap', goal.flap);
-    if (!goal.flap || now.flap > 0.9) move('cables', goal.flap);
+    if (goal.flap || now.cables === 0) move('flap', goal.flap);
+    if (!goal.flap || now.flap === 1) move('cables', goal.flap);
 
     let turning = false;
     for (const rotor of Object.values(this.rotors)) {
@@ -85,15 +90,6 @@ export class MachineState {
     nodes.flap.rotation.x = 90 * DEG * ease(now.flap);
     nodes.cover.rotation.x = -100 * DEG * ease(now.cover);
     for (const name of ROTORS) nodes.rotors[name].rotation.x = this.rotors[name].angle;
-    for (const cable of nodes.cables) {
-      cable.position.z = cable.userData.homeZ + 0.06 * (1 - ease(now.cables));
-      cable.visible = now.cables > 0;
-    }
-    for (const material of nodes.cableMaterials) {
-      // Blending costs time and sorts badly, so it is on only while the cables fade.
-      const fading = now.cables < 1;
-      if (material.transparent !== fading) { material.transparent = fading; material.needsUpdate = true; }
-      material.opacity = now.cables;
-    }
+    nodes.setCablesGone(1 - now.cables);
   }
 }

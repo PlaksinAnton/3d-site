@@ -71,7 +71,11 @@ main { margin-left: var(--side); }
 .machine { position: relative; height: 100vh; height: 100dvh; background: #050403; overflow: hidden; }
 /* Darkens the side under the menu so its text reads on any view. */
 .machine::before { content: ''; position: absolute; z-index: 1; inset: 0 auto 0 0; width: calc(var(--side) * 1.7); background: linear-gradient(90deg, rgb(8 6 5 / .88) 35%, transparent); pointer-events: none; }
-#stage { --covered: 248px; position: absolute; inset: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stage { --covered: 248px; position: absolute; inset: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  /* The first frame of the intro, in the size and place where the camera shows it (homeDistance in viewer.js). */
+  --free: calc(100vw - var(--covered)); --frame: min(100dvh, var(--free) * 1.379);
+  background: #000 url(../assets/first-frame.webp) calc(var(--covered) + (var(--free) - var(--frame)) / 2) 50% / var(--frame) var(--frame) no-repeat;
+}
 #stage:focus-visible { outline-offset: -4px; }
 #stage canvas { display: block; }
 #stage.can-tap { cursor: pointer; }

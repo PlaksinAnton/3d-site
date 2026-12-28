@@ -1,4 +1,4 @@
-import { loadMachine, loadOutline } from './model-loader.js';
+import { loadMachine } from './model-loader.js';
 import { pickQuality, watchQuality } from './quality.js';
 
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
@@ -76,10 +76,8 @@ async function set3DUp() {
   // The files start downloading before the 3D code is here.
   let giveRenderer;
   const renderer = new Promise((resolve) => { giveRenderer = resolve; });
-  const outlineFile = loadOutline();
   const machineFile = loadMachine({ tier: quality.tier, renderer, onProgress: showProgress });
-  outlineFile.catch(() => {}); // both are handled below, once the viewer exists
-  machineFile.catch(() => {});
+  machineFile.catch(() => {}); // handled below, once the viewer exists
 
   const { createViewer } = await import('./viewer.js');
   const caseButton = $('#case-button');
@@ -100,7 +98,6 @@ async function set3DUp() {
   watch = watchQuality(viewer, quality);
   watch.pause(true); // until the first intro is over
 
-  const outlineReady = outlineFile.then((root) => viewer.setOutline(root)).catch((error) => console.warn('No outline:', error));
   machineReady = machineFile.then((root) => viewer.setMachine(root)).then(() => {
     shownBytes = 1;
     performance.mark('model-ready');
@@ -113,7 +110,6 @@ async function set3DUp() {
   $('#reset-button').addEventListener('click', () => viewer.resetView());
   setUpMeasuring(watch);
   viewer.setActive(currentPage() === 'machine');
-  await Promise.race([outlineReady, machineReady]); // the walk begins when there is something to see
 }
 
 // Ends the intro at once and waits for the model if it is still on its way.

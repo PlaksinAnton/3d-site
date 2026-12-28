@@ -22,7 +22,7 @@ const scripts = await build({
   splitting: true, // three.js stays out of the first file
   alias: { three: path.join(site, 'vendor/three/three.module.js') },
 });
-const styles = await build({ ...common, entryPoints: [path.join(site, 'css/style.css')], outdir: path.join(dist, 'css'), external: ['../fonts/*'] });
+const styles = await build({ ...common, entryPoints: [path.join(site, 'css/style.css')], outdir: path.join(dist, 'css'), external: ['../fonts/*'], loader: { '.webp': 'dataurl' } });
 
 const output = ({ metafile }, entry) => Object.entries(metafile.outputs)
   .find(([, { entryPoint }]) => entryPoint && path.basename(entryPoint) === entry)[0];
@@ -36,6 +36,10 @@ let html = await readFile(path.join(site, 'index.html'), 'utf8');
 html = replaceOnce(html, 'css/style.css', relative(output(styles, 'style.css')));
 html = replaceOnce(html, 'js/app.js', relative(output(scripts, 'app.js')));
 html = replaceOnce(html, /<script type="importmap">.*?<\/script>\n/s, '');
+// The 3D code is found late: app.js asks for the viewer, the viewer for three.js. On the machine
+// page all of it is needed at once, so it starts downloading together with app.js.
+const early = Object.keys(scripts.metafile.outputs).map(relative).filter((file) => !/\/(app|perf)-/.test(file));
+html = replaceOnce(html, '</head>', `<script>if (['', '#machine'].includes(location.hash)) for (const href of ${JSON.stringify(early)}) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href }));</script>\n</head>`);
 await writeFile(path.join(dist, 'index.html'), html);
 
 for (const folder of ['fonts', 'assets', 'vendor/three/libs/basis']) await cp(path.join(site, folder), path.join(dist, folder), { recursive: true });

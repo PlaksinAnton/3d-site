@@ -55,7 +55,8 @@ function createTable() {
   map.anisotropy = 8;
   const table = new THREE.Mesh(
     new THREE.BoxGeometry(1.7, 0.045, 1.15),
-    new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.2, roughness: 0.72 }),
+    // Old dry planks: next to no shine, or the whole top glows like plastic in low light.
+    new THREE.MeshPhysicalMaterial({ map, bumpMap: map, bumpScale: 1.2, roughness: 0.9, specularIntensity: 0.15 }),
   );
   table.name = 'Table';
   table.position.set(0, -0.0225, 0.02);

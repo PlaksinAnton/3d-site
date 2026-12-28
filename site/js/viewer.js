@@ -5,11 +5,13 @@ import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
 import { tuneMaterials } from './materials.js';
 import { createRoom } from './room.js';
-import { LAMP_SECONDS, MIN_DARK_SECONDS, REST_LEVELS, introDistance, introLevels } from './intro.js';
+import { createStandIn } from './stand-in.js';
+import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introLevels } from './intro.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.047 };
 const DUST_SETTLES = 4; // seconds the dust keeps drifting after the last movement
+const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
 // Points on the model: node they follow, place on that node, and what a tap does.
@@ -29,6 +31,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   renderer.shadowMap.autoUpdate = false; // turning the camera does not change shadows, moving parts do
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
+  // An empty canvas is black. Until the first frame is drawn, the picture behind it is seen.
+  renderer.domElement.style.visibility = 'hidden';
   stage.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -36,13 +40,13 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   const room = createRoom(scene, renderer);
   const machine = new MachineState();
   let model = null;
-  let outline = null;
+  let standIn = createStandIn();
+  scene.add(standIn);
   let hits = null;
 
   // The whole stage listens, not only the canvas, so a drag can begin on a point.
   const controls = new OrbitControls(camera, stage);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
+  controls.enableDamping = false; // under the finger nothing may lag; see glide
   controls.enablePan = false;
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = 1.5; // never below the table
@@ -60,7 +64,10 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let spin = null;
   let intro = null;
   let dustTime = 0;
-  let modelChanged = false;
+  let modelChanged = true;
+  let viewMoved = false;
+  let glide = null;
+  let trail = null; // recent angles of the drag
   const frameListeners = new Set();
 
   const homeDistance = () => {
@@ -103,20 +110,53 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (flight.progress === 1) flight = null;
   }
 
+  // Let go while moving, and the machine turns on a little.
+  function updateGlide(dt) {
+    if (!glide) return;
+    const view = currentView();
+    const left = Math.exp(-dt / GLIDE.seconds);
+    const step = GLIDE.seconds * (1 - left);
+    place({
+      ...view,
+      theta: view.theta + glide.theta * step,
+      phi: THREE.MathUtils.clamp(view.phi + glide.phi * step, controls.minPolarAngle, controls.maxPolarAngle),
+    });
+    glide.theta *= left;
+    glide.phi *= left;
+    if (Math.hypot(glide.theta, glide.phi) < 0.03) glide = null;
+  }
+
+  function startGlide() {
+    const now = performance.now();
+    const recent = (trail ?? []).filter(({ time }) => now - time < GLIDE.memory);
+    trail = null;
+    if (recent.length < 2 || reducedMotion.matches) return;
+    const [from, to] = [recent[0], recent.at(-1)];
+    const seconds = Math.max(0.016, (now - from.time) / 1000);
+    const turn = Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta)) / seconds;
+    const tilt = (to.phi - from.phi) / seconds;
+    const scale = Math.min(1, GLIDE.fastest / (Math.hypot(turn, tilt) || 1));
+    glide = { theta: turn * scale, phi: tilt * scale };
+    invalidate();
+  }
+
   // The script owns the distance. The angle belongs to the visitor, who can turn the
   // machine at any moment of the intro; zooming multiplies the scripted distance.
   function updateIntro(dt) {
     if (!intro) return;
     const step = dt * (intro.skipped ? 5 : 1);
-    if (intro.lamp > 0 || (intro.loaded && (intro.skipped || intro.dark >= MIN_DARK_SECONDS))) {
-      intro.lamp = Math.min(LAMP_SECONDS, intro.lamp + step);
-    } else intro.dark += step;
+    if (intro.lamp || (intro.dark >= DARK_SECONDS && (model || standIn.userData.lifelike))) intro.lamp += step;
+    else intro.dark += step;
+    if (intro.loaded && intro.lamp >= LAMP_SECONDS) {
+      if (!intro.open) machine.setAll(true);
+      intro.open += step;
+    }
     room.setLevels(introLevels(intro));
     const view = currentView();
     if (intro.placed) intro.zoom = THREE.MathUtils.clamp(intro.zoom * (view.distance / intro.placed), 0.6, 1.4);
     intro.placed = homeDistance() * (intro.calm ? 1 : introDistance(intro)) * intro.zoom;
     place({ ...view, distance: intro.placed });
-    if (intro.lamp === LAMP_SECONDS) endIntro();
+    if (intro.open >= OPEN_SECONDS) endIntro();
   }
 
   function endIntro() {
@@ -130,14 +170,14 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     invalidate();
   }
 
-  // `loaded` is a promise: the lamp stays off until it resolves.
+  // `loaded` is a promise: the case stays closed until it resolves.
   // `calm` keeps the camera where it is and changes only the light.
   function playIntro({ loaded = Promise.resolve(), calm = false } = {}) {
     rotorView = false;
-    machine.set('cover', false);
-    machine.setAll(true);
-    flight = null;
-    const run = { dark: 0, lamp: 0, loaded: false, skipped: false, calm, zoom: 1, placed: 0 };
+    machine.jumpTo(false);
+    modelChanged = true;
+    flight = glide = null;
+    const run = { dark: 0, lamp: 0, open: 0, loaded: false, skipped: false, calm, zoom: 1, placed: 0 };
     intro = run;
     loaded.then(() => { run.loaded = true; }, () => {}); // a failed download is reported by the caller
     controls.maxDistance = Infinity;
@@ -163,6 +203,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     last = time;
     updateIntro(dt);
     updateFlight(dt);
+    updateGlide(dt);
     if (spin) spin(time);
     const moving = machine.update(reducedMotion.matches ? 10 : dt);
     if (machine.moved || modelChanged) {
@@ -170,13 +211,15 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       room.setFill(machine.now.cover);
     }
     modelChanged = false;
-    const turned = controls.update();
+    const turned = controls.update() || viewMoved;
+    viewMoved = false;
     // Dust hangs still at rest, so an idle page draws nothing.
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
     if (reducedMotion.matches && !intro) dustTime = 0;
     if (!effects) dustTime = 0;
     if (dustTime) room.moveDust(dt * Math.min(1, dustTime / 2));
     renderer.render(scene, camera);
+    renderer.domElement.style.visibility = '';
     placePoints();
     for (const listener of frameListeners) listener(time);
     if (moving || turned || flight || spin || intro || dustTime) invalidate();
@@ -270,11 +313,19 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (intro || event.pointerType !== 'mouse' || event.buttons || event.target !== renderer.domElement) return;
     stage.classList.toggle('can-tap', Boolean(partUnder(event.clientX, event.clientY)));
   });
-  stage.addEventListener('pointerdown', () => { flight = null; }, true);
+  stage.addEventListener('pointerdown', () => { flight = glide = null; }, true);
   stage.addEventListener('wheel', () => { flight = null; }, { capture: true, passive: true });
-  controls.addEventListener('start', () => { stage.classList.add('rotating'); invalidate(); });
-  controls.addEventListener('end', () => stage.classList.remove('rotating'));
-  controls.addEventListener('change', invalidate);
+  controls.addEventListener('start', () => { trail = []; stage.classList.add('rotating'); invalidate(); });
+  controls.addEventListener('end', () => { stage.classList.remove('rotating'); startGlide(); });
+  controls.addEventListener('change', () => {
+    viewMoved = true;
+    if (trail) {
+      const { theta, phi } = currentView();
+      trail.push({ time: performance.now(), theta, phi });
+      if (trail.length > 60) trail.shift();
+    }
+    invalidate();
+  });
 
   function turn(angle, tilt = 0) {
     const view = flight ? flight.to : currentView();
@@ -346,27 +397,29 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     }
   }
 
-  async function setOutline(root) {
-    tuneMaterials(root, { outline: true });
+  // A light model of the closed case, good enough to be seen under the lamp.
+  async function setCase(root) {
+    tuneMaterials(root);
     await warmUp(root);
     if (model) return; // the real one was faster
-    outline = root;
+    scene.remove(standIn);
+    standIn = root;
+    standIn.userData.lifelike = true;
     scene.add(root);
+    modelChanged = true;
     invalidate();
   }
 
   async function setMachine(root) {
     tuneMaterials(root);
     await warmUp(root);
-    if (outline) scene.remove(outline);
+    scene.remove(standIn);
     if (model) scene.remove(model);
-    outline = null;
     model = root;
     scene.add(root);
     machine.bind(root);
     hits = createHitAreas(root);
     for (const point of points) point.node = root.name === point.on ? root : root.getObjectByName(point.on);
-    renderer.shadowMap.needsUpdate = true;
     modelChanged = true;
     changed();
   }
@@ -385,22 +438,31 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   room.setLevels(introLevels({ dark: 0, lamp: 0 }));
+  machine.jumpTo(false);
   changed();
 
   return {
     renderer,
     playIntro,
     skipIntro,
-    setOutline,
+    setCase,
     setMachine,
     setQuality,
     // Shows one frozen moment of the intro, for tuning it.
-    previewIntro(dark, lamp = 0) {
+    previewIntro(dark, lamp = 0, open = 0) {
       if (!intro) this.playIntro();
-      Object.assign(intro, { dark, lamp, zoom: 1, placed: 0 });
+      Object.assign(intro, { dark, lamp, open, zoom: 1, placed: 0 });
       this.setActive(false);
       updateIntro(0);
       controls.update();
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+    },
+    // One picture from a given place, for screenshots.
+    still({ target, ...view }) {
+      place({ ...view, target: new THREE.Vector3(...target) });
+      controls.update();
+      renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
     },
     stillRotors() {
@@ -412,6 +474,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       return renderer.domElement.toDataURL('image/jpeg', 0.92);
     },
     finishIntro() {
+      machine.jumpTo(true);
+      modelChanged = true;
       place(HOME);
       endIntro();
     },

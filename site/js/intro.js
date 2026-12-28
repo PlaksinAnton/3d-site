@@ -1,9 +1,11 @@
-// Walking up to the table in the dark, about 30 degrees above it.
-//   dark: nothing, then grey outlines in cold light from far behind. Lasts until the model is loaded.
-//   lamp: the lamp goes on; wood, metal and the room appear.
-// `dark` and `lamp` are the seconds spent in each part; lamp is 0 until loading is done.
-export const MIN_DARK_SECONDS = 3;
-export const LAMP_SECONDS = 2;
+// Walking up to the closed case, about 30 degrees above the table.
+//   dark: the case stands in cold light from far behind.
+//   lamp: the lamp goes on over it.
+//   open: the case opens and the camera arrives. Waits until the real model is there.
+// Each is the number of seconds spent in that part.
+export const DARK_SECONDS = 1.1;
+export const LAMP_SECONDS = 0.8; // before the case may open; the light keeps growing after that
+export const OPEN_SECONDS = 1.5;
 
 const ramp = (from, to, t) => {
   const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
@@ -12,20 +14,22 @@ const ramp = (from, to, t) => {
 
 export function introLevels({ dark, lamp }) {
   // One hesitation of the bulb, then it warms up.
-  const glow = lamp <= 0 ? 0 : lamp < 0.09 ? 0.35 : lamp < 0.24 ? 0.04 : ramp(0.24, 1.1, lamp);
+  const glow = lamp <= 0 ? 0 : lamp < 0.07 ? 0.35 : lamp < 0.17 ? 0.04 : ramp(0.17, 0.95, lamp);
   return {
     lamp: glow,
-    back: ramp(0.35, 2.6, dark) * (1 - 0.75 * ramp(0.24, 1.4, lamp)),
-    dust: 0.55 * ramp(0.24, 1.6, lamp),
-    room: ramp(0.3, 2, lamp),
+    // Never quite zero: the outline of the case is there in the first frame.
+    back: (0.55 + 0.45 * ramp(0, 0.8, dark)) * (1 - 0.75 * ramp(0.17, 1.2, lamp)),
+    dust: 0.55 * ramp(0.17, 1.4, lamp),
+    room: ramp(0.2, 1.6, lamp),
   };
 }
 
-// Camera distance as a multiple of the resting distance. In the dark it slows down but never
-// quite stops, so a long download still feels like walking.
-export function introDistance({ dark, lamp }) {
-  const walk = 1.25 + 1.95 * Math.exp(-((dark / 2.2) ** 2)) + 0.12 * Math.exp(-dark / 6);
-  return 1 + (walk - 1) * (1 - ramp(0, LAMP_SECONDS, lamp));
+// Camera distance as a multiple of the resting distance. While it waits for the model it slows
+// down but never quite stops, so a long download still feels like walking.
+export function introDistance({ dark, lamp, open }) {
+  const time = dark + lamp;
+  const walk = 1.2 + 1.3 * Math.exp(-((time / 1.9) ** 2)) + 0.12 * Math.exp(-time / 6);
+  return 1 + (walk - 1) * (1 - ramp(0, OPEN_SECONDS, open));
 }
 
-export const REST_LEVELS = introLevels({ dark: 60, lamp: LAMP_SECONDS });
+export const REST_LEVELS = introLevels({ dark: 60, lamp: 60 });

@@ -12,14 +12,6 @@ export async function loadMachine({ tier, renderer, onProgress }) {
   return parseModel(bytes, renderer, DECODERS);
 }
 
-// The light silhouette that stands in the dark while the machine is loading. It has no textures.
-export async function loadOutline() {
-  const bytes = download(new URL('enigma-outline.glb', ASSETS), 'high');
-  bytes.catch(() => {});
-  const { parseModel } = await import('./model-parser.js');
-  return parseModel(bytes);
-}
-
 async function download(url, priority, onProgress) {
   const response = await fetch(url, { priority });
   if (!response.ok) throw new Error(`${url.pathname}: ${response.status}`);
