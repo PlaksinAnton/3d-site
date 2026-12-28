@@ -1,6 +1,6 @@
 // Lets the cables of the front settle on the open board: they keep their length, bend no tighter than a thick
 // cable can, and lie over each other where they cross. In the source they ran through each other.
-import { evenly, soften, thin } from './loom.mjs';
+import { evenly, soften, thin } from './lines.mjs';
 
 const { abs, hypot, sin } = Math;
 const RADIUS = 1.75, STEP = 2; // mm

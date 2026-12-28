@@ -18,6 +18,8 @@ export function fillet(points, { closed = false, steps = 3, smooth = false } = {
     const a = dir(before, p), b = dir(p, after), wanted = p[2] ?? 0;
     const turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
     if (!wanted || abs(turn) < 0.02) {
+      // A small turn without a rounding of its own is a point of a curve.
+      if (closed && abs(turn) < 0.45) { add(p[0], p[1], dir([p[0] - a[0], p[1] - a[1]], [p[0] + b[0], p[1] + b[1]])); continue; }
       add(p[0], p[1], a);
       if (abs(turn) >= 0.02) add(p[0], p[1], b);
       continue;
@@ -86,7 +88,7 @@ export function plate(outline, height, { bevel = 0.2, tile = 40, cap = true, bot
   }
   // Corners give two points on one spot; the cutter wants each spot once.
   const rims = edges.map((edge) => edge.map((p) => new Vector2(p.x - p.nx * bevel, p.y - p.ny * bevel))
-    .filter((p, i, all) => !holes.length || p.distanceTo(all[(i + 1) % all.length]) > 1e-4));
+    .filter((p, i, all) => p.distanceTo(all[(i + 1) % all.length]) > 1e-4));
   const faces = ShapeUtils.triangulateShape(rims[0], rims.slice(1)), rim = rims.flat();
   for (const up of [...(cap ? [1] : []), ...(bottom ? [-1] : [])]) {
     const first = out.position.length / 3;
@@ -103,7 +105,7 @@ export function plate(outline, height, { bevel = 0.2, tile = 40, cap = true, bot
 export const circle = (radius, segments, from = 0, to = 2 * PI) =>
   Array.from({ length: segments }, (_, i) => { const a = from + ((to - from) * i) / segments; return [radius * cos(a), -radius * sin(a)]; });
 
-// A tube of even rings along a line of points, for wires that bend.
+// A tube along a line of points, for wires that bend. The radius is a number or a function of the point's index.
 export function tube(path, radius, { sides = 10, tile, around = 1, twist = 0 } = {}) {
   const out = blank(), n = path.length;
   const sub = (a, b) => a.map((v, k) => v - b[k]), unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); };
@@ -117,7 +119,7 @@ export function tube(path, radius, { sides = 10, tile, around = 1, twist = 0 } =
     if (i) along += hypot(...sub(p, path[i - 1]));
     for (let s = 0; s <= sides; s++) {
       const a = (s / sides) * 2 * PI + twist, d = across.map((v, k) => v * cos(a) + up[k] * sin(a));
-      out.position.push(...p.map((v, k) => v + d[k] * radius));
+      out.position.push(...p.map((v, k) => v + d[k] * (radius.call ? radius(i) : radius)));
       out.normal.push(...d);
       out.uv.push((s / sides) * around, along / tile);
     }

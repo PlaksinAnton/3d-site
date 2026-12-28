@@ -1,10 +1,13 @@
-// Text is modelled in the source as thin raised letters: 168 thousand triangles.
-// Here every line of text becomes a flat patch with one shared alpha texture.
+// Every line of text is a flat patch with one shared alpha texture. The keys and the rotors keep the letters of
+// the source, which are thin raised shapes; all other text is set in text.mjs.
 import { bounds } from './source.mjs';
-import { fillTriangle, packRows } from './pack.mjs';
+import { fillOutline, fillTriangle, packRows } from './pack.mjs';
+import { INSTRUCTIONS, letters as set } from './text.mjs';
+import { DIAL, LAMPS } from './cover.mjs';
+import { MEMO } from './case.mjs';
 
 const TEXT = { Ink_Black: [0.018, 0.017, 0.016], Paint_White: [0.68, 0.66, 0.58], Film_Letters: [0.62, 0.58, 0.46] };
-const RED = [0.52, 0.035, 0.02];
+const RED = [0.52, 0.035, 0.02], WHITE = [0.68, 0.66, 0.58], INK = [0.018, 0.017, 0.016];
 export const isText = (part) => part.material in TEXT;
 const SHEET = 4096, PAD = 6, SUPER = 4;
 export const SPREAD = 8; // pixels around a letter in which its distance is known
@@ -13,9 +16,8 @@ const LONGEST = 50; // mm; longer lines are cut between letters
 // Where the text looks, as [across, up, out] in millimetres. Rotor numbers lie on a cylinder around x.
 const mm = 1000;
 const FRAMES = {
-  Case_Lid: { to: ([x, y, z]) => [x, z, -y], from: ([u, v, n]) => [u, -n, v] },
-  Plugboard: { to: ([x, y, z]) => [x, y, z], from: ([u, v, n]) => [u, v, n] },
-  Reflector: { to: ([x, y, z]) => [z, y, -x], from: ([u, v, n]) => [-n, v, u] },
+  down: { from: ([u, v, n]) => [u, -n, v] }, // read from below, with the lid or the cover up
+  front: { from: ([u, v, n]) => [u, v, n] },
   Rotor: {
     radius: 38,
     to([x, y, z]) { return [Math.atan2(z, y) * this.radius, x, Math.hypot(y, z)]; },
@@ -23,12 +25,49 @@ const FRAMES = {
   },
   // The drum on the left; its axis lies at y 63, z -75. Lines run round it, as on the rotors.
   Drum: {
-    radius: 38,
+    radius: 37.5,
     from([u, v, n]) { const a = 0.62 + u / this.radius; return [v - 87, 63 + n * Math.cos(a), -75 + n * Math.sin(a)]; },
   },
   up: { to: ([x, y, z]) => [x, -z, y], from: ([u, v, n]) => [u, n, -v] },
 };
-const frameOf = (node) => FRAMES[node] ?? (node.startsWith('Rotor_') ? FRAMES.Rotor : FRAMES.up);
+const frameOf = (node) => (node.startsWith('Rotor_') ? FRAMES.Rotor : FRAMES.up);
+
+// The lines of text that are set anew. `n` is the height over the plane in mm, `fine` how sharp the line is drawn.
+function newLines() {
+  const lines = [], put = (group, frame, color, n, text, options, fine = 1) => lines.push({ group, frame: FRAMES[frame], color, n, fine, ...set(text, options) });
+  // Lamps: the letters are clear places in the black film.
+  [...'QWERTZUIOASDFGHJKPYXCVBNML'].forEach((c, i) => put('Cover', 'up', TEXT.Film_Letters, -0.07, c, { font: 'barlowBold', size: 8, at: [LAMPS[i][0], -LAMPS[i][1] - 4] }, 0.45));
+  // Plugboard: one large letter over each pair of jacks.
+  const rows = [['QWERTZUIO', 83.2, 24], ['ASDFGHJK', 57.2, 24], ['PYXCVBNML', 31.2, 24]];
+  for (const [row, y, step] of rows) [...row].forEach((c, i) => put('Body', 'front', WHITE, 141.56, c, { size: 4.6, at: [(i - (row.length - 1) / 2) * step, y] }, 0.6));
+  // Switch.
+  const dial = (text, angle, size = 2.5) => put('Cover', 'up', INK, 3.33, text, { font: 'narrow', size, at: [DIAL[0], -DIAL[1]], arc: [20.2, angle], spacing: 0.03 });
+  dial('hell Batterie dkl.', 1.98); dial('aus', 0.98); dial('Sammler 4V.', 0.2);
+  for (const angle of [2.45, 1.57, 0.8, -0.05]) put('Cover', 'up', INK, 3.33, 'I', { font: 'narrow', size: 2.2, at: [DIAL[0], -DIAL[1]], arc: [16.9, angle] });
+  // Inside.
+  put('Cover_Inside', 'down', RED, 0.73, 'Nur Glühlampen mit 12 mm', { font: 'narrow', size: 5, at: [39, 25.6] }, 0.35);
+  put('Cover_Inside', 'down', RED, 0.73, 'Durchmesser verwenden.', { font: 'narrow', size: 5, at: [39, 17.2] }, 0.35);
+  put('Inside', 'up', RED, 83.43, 'Lampenprüfung', { font: 'narrow', size: 2.7, at: [94.4, -20], arc: [10.5, 0] }, 0.6);
+  put('Inside', 'up', RED, 83.43, 'Kabelprüfung', { font: 'narrow', size: 2.7, at: [-94.4, -20], arc: [10.5, Math.PI] }, 0.6);
+  // The plate with the number. The museum hides the number of its machine, so there is only the maker, /jla/, and the year.
+  put('Body', 'up', WHITE, 90.33, 'A', { size: 3, at: [0, -126.4] });
+  put('Body', 'up', WHITE, 90.33, '/jla/42', { size: 2.4, at: [0, -133] });
+  // The instructions in the lid.
+  const memo = (text, options, fine = 0.5) => put('Case_Lid', 'down', INK, -35.77, text, options, fine);
+  memo('Zur Beachtung!', { font: 'jostBold', size: 5.2, at: [0, 211.4] });
+  memo('Beachte die Gebrauchsanleitung für die Chiffriermaschine (H. Dv. g. 13)', { font: 'jostBold', size: 2.9, at: [0, 206.3], width: 152 });
+  INSTRUCTIONS.forEach(([number, text, full], i) => {
+    const y = 201.2 - i * 3.44;
+    if (number) memo(number, { font: 'jost', size: 2.25, at: [-83, y], align: 0 });
+    memo(text, { font: 'jost', size: 2.25, at: [-78, y], align: 0, width: full === undefined ? undefined : 160 });
+  });
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].forEach((c, i) => {
+    memo(c, { font: 'jost', size: 2, at: [-76 + i * 6.1, 115.4] });
+    memo(String(i + 1).padStart(2, '0'), { font: 'jost', size: 2, at: [-76 + i * 6.1, 111.4] });
+  });
+  return lines.map((l) => ({ ...l, min: [...l.min, l.n], max: [...l.max, l.n], letters: [{ contours: l.contours }] }));
+}
+
 
 export function buildLabels(parts) {
   const patches = [];
@@ -51,20 +90,22 @@ export function buildLabels(parts) {
   }
 
   const mark = drawnB();
-  patches.push({ group: 'Body', color: RED, frame: FRAMES.Drum, letters: [mark], ...boxOf([mark]) });
+  patches.push(...newLines());
+  patches.push({ group: 'Inside', color: RED, frame: FRAMES.Drum, letters: [mark], ...boxOf([mark]) });
 
   // The largest scale (pixels per mm) at which everything fits.
   let scale = 60;
   const place = () => {
-    for (const p of patches) { p.w = Math.ceil((p.max[0] - p.min[0]) * scale) + 2 * SPREAD; p.h = Math.ceil((p.max[1] - p.min[1]) * scale) + 2 * SPREAD; }
+    for (const p of patches) { p.scale = scale * (p.fine ?? 1); p.w = Math.ceil((p.max[0] - p.min[0]) * p.scale) + 2 * SPREAD; p.h = Math.ceil((p.max[1] - p.min[1]) * p.scale) + 2 * SPREAD; }
     return packRows(patches, SHEET, PAD);
   };
   while (!place()) scale *= 0.98;
 
   const alpha = new Uint8Array(SHEET * SHEET);
   for (const p of patches) {
-    const w = p.w * SUPER, h = p.h * SUPER, fine = new Uint8Array(w * h), k = scale * SUPER;
-    for (const { flat, index } of p.letters) {
+    const w = p.w * SUPER, h = p.h * SUPER, fine = new Uint8Array(w * h), k = p.scale * SUPER;
+    for (const { flat, index, contours } of p.letters) {
+      if (contours) { fillOutline(contours.map((line) => line.map(([u, v]) => [(u - p.min[0]) * k + SPREAD * SUPER, h - (v - p.min[1]) * k - SPREAD * SUPER])), w, h, (x, y) => { fine[y * w + x] = 1; }); continue; }
       const at = (i) => [(flat[index[i] * 3] - p.min[0]) * k + SPREAD * SUPER, h - (flat[index[i] * 3 + 1] - p.min[1]) * k - SPREAD * SUPER];
       for (let t = 0; t < index.length; t += 3) fillTriangle(...at(t), ...at(t + 1), ...at(t + 2), w, h, (x, y) => { fine[y * w + x] = 1; });
     }
@@ -75,7 +116,7 @@ export function buildLabels(parts) {
     }
   }
 
-  const meshes = patches.map((p) => patchMesh(p, scale));
+  const meshes = patches.map((p) => patchMesh(p));
   return { meshes, alpha, size: SHEET, scale };
 }
 
@@ -89,7 +130,7 @@ function drawnB(width = 0.62) {
     [[-1.75, 0.1], ...round(0.6, -1.2, 1.3, q, -q), [-1.75, -2.5], [-1.75, 0.1]],
   ];
   const flat = [], index = [];
-  const fan = (points) => { const first = flat.length / 3; for (const [x, y] of points) flat.push(-y, x, 38.03); for (let i = 2; i < points.length; i++) index.push(first, first + i - 1, first + i); };
+  const fan = (points) => { const first = flat.length / 3; for (const [x, y] of points) flat.push(-y, x, 37.53); for (let i = 2; i < points.length; i++) index.push(first, first + i - 1, first + i); };
   for (const line of lines) line.forEach(([x, y], i) => {
     fan(round(x, y, width / 2, 0, 4 * q));
     if (!i) return;
@@ -127,7 +168,7 @@ function split(line) {
   return runs;
 }
 
-function patchMesh({ group, color, frame, min, max, x, y, w, h }, scale) {
+function patchMesh({ group, color, frame, min, max, x, y, w, h, scale }) {
   const margin = SPREAD / scale, columns = frame.radius ? 8 : 1;
   const position = [], normal = [], uv = [], colors = [], index = [];
   for (let c = 0; c <= columns; c++) for (const r of [0, 1]) {

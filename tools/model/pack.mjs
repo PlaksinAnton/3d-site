@@ -26,3 +26,19 @@ export function fillTriangle(ax, ay, bx, by, cx, cy, width, height, mark) {
     for (let x = Math.max(0, Math.ceil(from - 0.5)); x <= last; x++) mark(x, y);
   }
 }
+
+// Fills outlines given in pixels; an outline that runs the other way round cuts a hole.
+export function fillOutline(contours, width, height, mark) {
+  for (let y = 0; y < height; y++) {
+    const at = y + 0.5, cuts = [];
+    for (const line of contours) line.forEach(([px, py], i) => {
+      const [qx, qy] = line[(i + 1) % line.length];
+      if ((py <= at) !== (qy <= at)) cuts.push([px + ((at - py) / (qy - py)) * (qx - px), qy > py ? 1 : -1]);
+    });
+    cuts.sort((a, b) => a[0] - b[0]);
+    for (let i = 0, winding = 0; i + 1 < cuts.length; i++) {
+      winding += cuts[i][1];
+      if (winding) for (let x = Math.max(0, Math.ceil(cuts[i][0] - 0.5)); x < Math.min(width, cuts[i + 1][0] - 0.5); x++) mark(x, y);
+    }
+  }
+}

@@ -15,8 +15,9 @@ export async function bakeWear({ source, pieces }, size) {
     if (groups[name]) return groups[name];
     const node = document.createNode(`group:${name}`), at = source.groups[name];
     if (at) node.setTranslation(at.translation.map((v) => v * 1000)).setRotation(at.rotation);
-    scene.addChild(node);
-    return (groups[name] = node);
+    groups[name] = node;
+    (at?.parent ? groupNode(at.parent) : scene).addChild(node);
+    return node;
   };
   for (const piece of pieces) {
     if (CLEAR.includes(piece.surface)) continue;

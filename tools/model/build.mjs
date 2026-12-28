@@ -9,7 +9,7 @@ import sharp from 'sharp';
 import { BODY, MOVING } from './source.mjs';
 import { SPREAD, buildLabels } from './labels.mjs';
 import { bakeWear } from './bake.mjs';
-import { machine } from './redesign.mjs';
+import { GROUPS, machine } from './redesign.mjs';
 import { placed, times, turn } from './shapes.mjs';
 import { join } from './simplify.mjs';
 import { readPixels, resize, toKtx2 } from './textures.mjs';
@@ -45,7 +45,7 @@ async function buildModel(name, settings) {
   const encoding = [];
   const texture = (label, pixels, options) => {
     const result = document.createTexture(label).setMimeType('image/ktx2');
-    encoding.push(toKtx2(pixels, options).then((image) => result.setImage(image)));
+    encoding.push(toKtx2(pixels, { ...options, repeat: !/^Enigma_/.test(label) }).then((image) => result.setImage(image)));
     return result;
   };
 
@@ -57,7 +57,7 @@ async function buildModel(name, settings) {
   const tile = async (surface) => (maps[surface] ??= {
     color: texture(`${surface}_color`, await resize(`${TILES}${FILES[surface] ?? surface}_color.png`, size(surface, 'wood', 'tile')), { srgb: true, quality: settings.quality }),
     orm: texture(`${surface}_orm`, await resize(`${TILES}${FILES[surface] ?? surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
-    normal: texture(`${surface}_normal`, await resize(`${TILES}${FILES[surface] ?? surface}_normal.png`, size(surface, 'woodNormal', 'normal')), { srgb: false, quality: 'uastc', rdo: 3 }),
+    normal: texture(`${surface}_normal`, await resize(`${TILES}${FILES[surface] ?? surface}_normal.png`, size(surface, 'woodNormal', 'normal')), { srgb: false, quality: 'uastc', rdo: 3.5 }),
   });
   const materials = {};
   // `key` tells apart the plugs of the cables: they fade, so they share no material with the rest.
@@ -78,6 +78,7 @@ async function buildModel(name, settings) {
       const weave = surface === 'cable' ? image('BaseColor') : await sharp(image('BaseColor')).greyscale().linear(3.2, 0).toColourspace('srgb').png().toBuffer();
       made.setBaseColorTexture(texture(`${surface}_color`, await resize(weave, 256), { srgb: true, quality: 255 }))
         .setMetallicRoughnessTexture(shared.orm).setNormalTexture(shared.normal).setMetallicFactor(0);
+      if (surface === 'cable') made.setBaseColorFactor([0.5, 0.52, 0.58, 1]); // the cords of the front are black
     } else {
       const { color, orm, normal } = await tile(surface);
       made.setBaseColorTexture(color).setMetallicRoughnessTexture(orm).setNormalTexture(normal).setMetallicFactor(surface === 'metal' || surface === 'satin' ? 1 : 0);
@@ -148,12 +149,13 @@ async function assemble(document, { source, pieces }, labels, material, label, e
   const enigma = document.createNode('Enigma').setTranslation(source.rootTranslation);
   document.createScene('Enigma').addChild(enigma);
   const nodes = {};
-  for (const group of [BODY, ...MOVING]) {
+  const groups = [BODY, ...MOVING, ...Object.keys(GROUPS)];
+  for (const group of groups) {
     nodes[group] = document.createNode(group);
     const at = source.groups[group];
     if (at) nodes[group].setTranslation(at.translation).setRotation(at.rotation);
-    enigma.addChild(nodes[group]);
   }
+  for (const group of groups) (nodes[source.groups[group]?.parent] ?? enigma).addChild(nodes[group]);
 
   const primitive = (shapes, made, clear) => {
     const joined = join(shapes);
@@ -173,10 +175,11 @@ async function assemble(document, { source, pieces }, labels, material, label, e
     return mesh;
   };
 
-  const rotor = (group) => group.startsWith('Rotor_');
+  const rotor = (group) => /^Rotor_(Left|Middle|Right)$/.test(group);
   const fixed = pieces.filter((p) => !p.copies), sets = Map.groupBy(pieces.filter((p) => p.copies), (p) => p.name.replace(/_\d+$/, ''));
   let rotorMesh, numbers;
-  for (const group of [BODY, ...MOVING]) {
+  const rimMesh = await meshOf('Rotor_Rim', fixed.filter((p) => p.places[0].group === 'Rim').map((p) => ({ surface: p.surface, shape: tinted(p) })));
+  for (const group of groups) {
     if (!rotor(group) || !rotorMesh) {
       const entries = fixed.flatMap((p) => {
         const shape = tinted(p);
@@ -184,29 +187,33 @@ async function assemble(document, { source, pieces }, labels, material, label, e
       });
       const letters = labels.meshes.filter((m) => m.group === (rotor(group) ? 'Rotor_Right' : group)).map((m) => ({ surface: m.engraved ? 'engraving' : 'label', shape: { ...m, position: m.position.map((v) => v * mm) } }));
       if (rotor(group)) numbers = await meshOf('Rotor_Numbers', letters); else entries.push(...letters);
+      if (!entries.length) continue; // a point where another part is fixed
       const mesh = await meshOf(rotor(group) ? 'Rotor' : group, entries, group.startsWith('Cable_'));
       if (rotor(group)) rotorMesh = mesh;
       else nodes[group].addChild(document.createNode(`${group}_Mesh`).setMesh(mesh));
     }
     if (rotor(group)) {
-      const half = ringTurn(source, group) / 2;
+      const half = ringTurn(source, group) / 2, notch = notchTurn(group) / 2;
       nodes[group].addChild(document.createNode(`${group}_Mesh`).setMesh(rotorMesh))
-        .addChild(document.createNode(`${group}_Numbers`).setMesh(numbers).setRotation([Math.sin(half), 0, 0, Math.cos(half)]));
+        .addChild(document.createNode(`${group}_Numbers`).setMesh(numbers).setRotation([Math.sin(half), 0, 0, Math.cos(half)]))
+        .addChild(document.createNode(`${group}_Rim`).setMesh(rimMesh).setRotation([Math.sin(notch), 0, 0, Math.cos(notch)]));
     }
   }
 
   // Keys, lamps, windows and jacks: one shape, drawn 26 times by a single command.
   const instancing = document.createExtension(EXTMeshGPUInstancing).setRequired(true);
   for (const [name, set] of sets) {
-    const { places } = set[0];
     const mesh = await meshOf(name, set.map((p) => ({ surface: p.surface, shape: tinted(p) })));
-    const translation = new Float32Array(places.length * 3), rotation = new Float32Array(places.length * 4);
-    places.forEach(({ matrix: m }, i) => {
-      translation.set([m[12] / mm, m[13] / mm, m[14] / mm], i * 3);
-      rotation.set(quaternion(m), i * 4);
-    });
-    const batch = instancing.createInstancedMesh().setAttribute('TRANSLATION', accessor('VEC3', translation)).setAttribute('ROTATION', accessor('VEC4', rotation));
-    nodes[places[0].group].addChild(document.createNode(`${name}_All`).setMesh(mesh).setExtension('EXT_mesh_gpu_instancing', batch));
+    for (const [group, places] of Map.groupBy(set[0].places, (p) => p.group)) {
+      const translation = new Float32Array(places.length * 3), rotation = new Float32Array(places.length * 4);
+      places.forEach(({ matrix: m }, i) => {
+        translation.set([m[12] / mm, m[13] / mm, m[14] / mm], i * 3);
+        rotation.set(quaternion(m), i * 4);
+      });
+      const batch = instancing.createInstancedMesh().setAttribute('TRANSLATION', accessor('VEC3', translation)).setAttribute('ROTATION', accessor('VEC4', rotation));
+      const first = group === set[0].places[0].group;
+      nodes[group].addChild(document.createNode(first ? `${name}_All` : `${name}_${group}`).setMesh(mesh).setExtension('EXT_mesh_gpu_instancing', batch));
+    }
   }
 }
 
@@ -238,6 +245,13 @@ function quaternion(m) {
   return q.map((v) => v / l);
 }
 
+// The notch lies at Y on rotor I, at M on II and at D on III, says the museum. The windows show 05, 14 and 22 at
+// rest, and higher numbers lie further back.
+function notchTurn(group) {
+  const [letter, shown] = { Rotor_Left: [25, 5], Rotor_Middle: [13, 14], Rotor_Right: [4, 22] }[group];
+  return (-(letter - shown) * 2 * Math.PI) / 26;
+}
+
 // The rotors differ only in how far the ring of numbers is turned, so all three use the numbers of the right one.
 // A digit is known by its triangle count, its place by the step on the ring.
 function ringTurn(source, name) {
@@ -266,7 +280,7 @@ async function buildCase() {
   const buffer = document.createBuffer();
   const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const placeOf = (group) => { const at = source.groups[group]; return at ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at.translation.map((v) => v * mm), 1] : turn('x', 0); };
-  const wood = [], ends = [], fittings = [];
+  const wood = [], ends = [], fittings = [], matte = [];
   for (const piece of pieces) if (/^Case_/.test(piece.name) || (piece.name.startsWith('screw') && piece.places.some((p) => /^Case_/.test(p.group)))) {
     if (CLEAR.includes(piece.surface)) continue;
     for (const { group, matrix } of piece.places) {
@@ -276,6 +290,7 @@ async function buildCase() {
       if (!kept.index.length) continue;
       if (piece.surface === 'wood') wood.push(kept);
       else if (piece.surface === 'end') ends.push(kept);
+      else if (piece.surface === 'bakelite') matte.push(tinted({ ...piece, shape: kept }));
       else fittings.push(tinted({ ...piece, surface: 'metal', tint: caseTint(piece), shape: kept }));
     }
   }
@@ -295,6 +310,7 @@ async function buildCase() {
   const cut = await sharp(`${TILES}endgrain_color.png`).resize(320, 320).webp({ quality: 45 }).toBuffer();
   put(ends, document.createMaterial('Case_EndGrain').setRoughnessFactor(0.62).setMetallicFactor(0).setBaseColorTexture(image('case_end', cut)), true);
   put(fittings, document.createMaterial('Case_Fittings').setRoughnessFactor(0.5).setMetallicFactor(0.92), false);
+  put(matte, document.createMaterial('Case_Matte').setRoughnessFactor(0.5).setMetallicFactor(0), false);
   document.createScene('Enigma').addChild(document.createNode('Enigma').setTranslation(source.rootTranslation).addChild(document.createNode('Case').setMesh(mesh)));
   fitTiles(document);
   await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizeColor: 8 }));
@@ -314,7 +330,7 @@ function outside(shape) {
     const v = [shape.index[t], shape.index[t + 1], shape.index[t + 2]];
     const middle = [0, 1, 2].map((k) => v.reduce((s, i) => s + shape.position[i * 3 + k], 0) / 3);
     const [x, y, z] = middle;
-    const inside = Math.abs(x) < 138.5 && y > 0.5 && y < 151.5 && z > -171 && z < 168.5;
+    const inside = Math.abs(x) < 138.5 && y > 0.5 && y < 151.5 && z > -169 && z < 168.5;
     if (!inside) index.push(...v);
   }
   return { ...shape, index: Uint32Array.from(index) };

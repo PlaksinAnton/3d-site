@@ -23,13 +23,13 @@ for o in sorted(copies, key=lambda o: o.name):
 
 def density(name):
     """How sharp the picture is on a part: less for what lies deep inside or shows no wear."""
-    if name.startswith(('Chassis', 'Lamp_Board', 'Wiring', 'Keyboard_Plate_Enigma_Parts', 'Letter_Film', 'Plugboard_Enigma_Parts')):
+    if name.startswith(('Chassis', 'In_', 'UnderKey', 'Battery', 'Letter_Film', 'Film_Back', 'Lamp_Mask', 'Plugboard_Enigma_Parts')):
         return 0.45
     if 'Wood' in name or name.startswith('Cable'):
         return 0.55
-    if name.startswith(('Key', 'Window', 'Jack', 'screw', 'Bulb')):
+    if name.startswith(('Key', 'Jack', 'screw', 'Bulb')):
         return 1.8
-    return 1.15 if name.startswith('Rotor') else 1.0
+    return 1.15 if name.startswith(('Rotor', 'Rim')) else 1.0
 
 
 def select(objects):
@@ -71,6 +71,61 @@ bpy.ops.uv.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=np.radians(60), island_margin=0, correct_aspect=False, scale_to_bounds=False)
 bpy.ops.uv.average_islands_scale()
 bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def mend(mesh, layer, start):
+    # The unfolding leaves out very thin triangles and so tears flat faces. A torn flat face is laid out anew, whole.
+    n = len(mesh.polygons)
+    points, faces, uv = np.empty(len(mesh.vertices) * 3), np.empty(n * 3, int), np.empty(n * 6)
+    mesh.vertices.foreach_get('co', points); mesh.loops.foreach_get('vertex_index', faces); layer.foreach_get('vector', uv)
+    faces, uv = faces.reshape(-1, 3), uv.reshape(-1, 3, 2)
+    p = points.reshape(-1, 3)[faces]
+    cross = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    double = np.linalg.norm(cross, axis=1)
+    normal = cross / np.maximum(double, 1e-9)[:, None]
+    longest = np.max(np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2), axis=1)
+    level = np.einsum('ij,ij->i', normal, p[:, 0])
+    thin = double < 0.05 * longest  # its normal says little
+    flat, whole = np.arange(n), np.arange(n)
+
+    def top(parent, i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen = {}
+    for i, (a, b, c) in enumerate(faces.tolist()):
+        for k, (v, w) in enumerate(((a, b), (b, c), (c, a))):
+            other = seen.setdefault((min(v, w), max(v, w)), (i, k))
+            j, m = other
+            if j == i:
+                continue
+            clear = i if not thin[i] else j
+            near = normal[clear] @ p[[i, j]].reshape(-1, 3).T - level[clear]
+            if np.abs(near).max() < 0.004 and (thin[i] or thin[j] or normal[i] @ normal[j] > 0.9999):
+                flat[top(flat, i)] = top(flat, j)
+                e, f = uv[i, [k, (k + 1) % 3]], uv[j, [m, (m + 1) % 3]]
+                if min(np.abs(e - f).max(), np.abs(e - f[::-1]).max()) < 1e-6:
+                    whole[top(whole, i)] = top(whole, j)
+    flat = np.array([top(flat, i) for i in range(n)]); whole = np.array([top(whole, i) for i in range(n)])
+    a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    scale = np.sqrt(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / double.sum())
+    for region in np.unique(flat[whole != whole[flat]]):
+        mine = np.flatnonzero(flat == region)
+        n_ = normal[mine[np.argmax(double[mine])]]
+        side = np.cross(n_, np.eye(3)[np.argmin(np.abs(n_))]); side /= np.linalg.norm(side)
+        spot = np.stack([p[mine] @ side, p[mine] @ np.cross(n_, side)], axis=2) * scale
+        spot -= spot.reshape(-1, 2).min(axis=0)
+        uv[mine] = spot + [start, 0]
+        start += spot.max() + 1
+    layer.foreach_set('vector', uv.astype(np.float32).ravel())
+    return start
+
+
+start = 10
+for o in shapes:
+    start = mend(o['twin'].data, o['twin'].data.uv_layers['wear'].uv, start)
 for o in shapes:
     layer, k = o['twin'].data.uv_layers['wear'].uv, density(o.name.rpartition('|')[0])
     uv = np.empty(len(layer) * 2, np.float32)
