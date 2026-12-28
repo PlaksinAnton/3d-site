@@ -14,6 +14,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/viewer.js` | Renderer, camera, controls, points on the model, render on demand. |
 | `site/js/gestures.js` | Tells a tap from a rotation. |
 | `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
+| `site/js/linkages.js` | Rollers behind the rotors and stays of the lid: they follow other parts. |
 | `site/js/room.js` | Lamp, cold light from behind, reflections, blurred room, dust. |
 | `site/js/table.js` | Table of seven planks with frame and legs, floor, dark contact line under the case. |
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
@@ -34,6 +35,10 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 
 - Metres, Y up, front towards +Z. Root `Enigma` stands on the table top, y = 0.
 - `machine-state.js` needs `Case_Lid`, `Case_Flap`, `Cover`, `Cable_1`..`Cable_6`, `Rotor_Left`, `Rotor_Middle`, `Rotor_Right`.
+- Optional nodes for `linkages.js`, all at rest (0) with the case closed; without them nothing changes:
+  - `Detent_Left/Middle/Right`: origin on the middle shaft, roller at the bottom of a notch. Inside each `Roller_Left/Middle/Right`, origin on the axis of the roller.
+  - `Lid_Stay_L/R`: lower bar, child of `Enigma`, origin at its pivot on the case, with an empty child `Lid_Stay_L_Joint/R_Joint` at the folding joint. `Lid_Stay_L_Top/R_Top`: upper bar, child of `Case_Lid`, origin at its pivot on the lid. The code takes the lengths from these points. Together the bars have to reach the pivot on the lid at -105°.
+  - `Rotor_Shield`: child of `Cover`, origin on its hinge, opens to -100°. The cover and the lid wait until it is folded.
 - Closed is rotation.x = 0. Open is -105° (`Case_Lid`), 90° (`Case_Flap`), -100° (`Cover`). A rotor step is 2π/26.
 - Cable materials are used only by the cables: `cables.js` adds the bending and dissolving to them.
 - Order of movement: the cover waits for the lid, the lid waits for the cover, the flap waits for the cables.

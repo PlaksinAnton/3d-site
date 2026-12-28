@@ -32,7 +32,7 @@ const POINTS = [
   { id: 'cover', on: 'Cover', at: [-0.085, 0.003, 0.13], open: 'Lift cover', close: 'Lower cover', when: (now, complete) => complete && now.lid > 0.6 },
   { id: 'rotors', on: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
-const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover' };
+const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover', Rotor_Shield: 'shield' };
 
 export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -377,7 +377,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (target !== renderer.domElement) return;
     const name = partUnder(x, y);
     if (!name) return;
-    if (name.startsWith('Rotor_')) {
+    if (name in machine.rotors) {
       machine.stepRotor(name);
       invalidate();
     } else setPart(TAP_PARTS[name], !machine.isOpen(TAP_PARTS[name]));
