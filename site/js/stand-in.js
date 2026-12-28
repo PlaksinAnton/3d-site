@@ -11,7 +11,7 @@ export function createStandIn() {
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
   };
-  box(0.288, 0.111, 0.35, 0, 0.0555, -0.0025);
-  box(0.288, 0.042, 0.35, 0, 0.133, -0.0025);
+  box(0.28, 0.1075, 0.34, 0, 0.05375, 0);
+  box(0.28, 0.044, 0.34, 0, 0.131, 0);
   return group;
 }

@@ -53,14 +53,31 @@ for (const node of extra.listChildren()) {
   node.dispose();
 }
 extra.dispose();
+const covered = new Set(); // shapes of which nothing is in sight
+markCovered(root); // takes off the marks of an earlier run
 await write();
 
 const seen = await findSeen();
 for (const primitive of shapes) {
   const { shape } = primitive.getExtras();
-  if (!WHOLE.test(shape) && seen[shape]) keepTriangles(primitive, inSight(primitive, seen[shape]));
+  if (WHOLE.test(shape) || !seen[shape]) continue;
+  if (!seen[shape].includes(1)) covered.add(shape);
+  keepTriangles(primitive, inSight(primitive, seen[shape]));
 }
+markCovered(root);
 await write();
+const full = await io.readBinary(readFileSync(asset('desktop')));
+markCovered(full.getRoot());
+writeFileSync(asset('desktop'), await io.writeBinary(full));
+console.log('not drawn under the shut cover:', [...covered].join(', '));
+
+// The site does not draw these shapes until the inner cover or its shield opens (machine-state.js).
+function markCovered(place) {
+  for (const primitive of place.listMeshes().flatMap((mesh) => mesh.listPrimitives())) {
+    const { covered: old, ...extras } = primitive.getExtras();
+    primitive.setExtras(covered.has(extras.shape) ? { ...extras, covered: true } : extras);
+  }
+}
 
 async function write() {
   for (const accessor of root.listAccessors()) if (accessor.listParents().every((parent) => parent === root)) accessor.dispose();
