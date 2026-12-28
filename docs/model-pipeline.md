@@ -10,8 +10,8 @@ Measured on the files with `node check.mjs desktop mobile`, unless marked otherw
 
 | | Source | Phone | Computer | Closed case |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 5.83 MB | 23.02 MB, 23.95 with levels | 0.19 MB |
-| Triangles drawn | 613,190 | 362,412 | 1,543,065 | 21,603 |
+| File | 13.26 MB | 5.83 MB | 22.95 MB, 23.89 with levels | 0.23 MB |
+| Triangles drawn | 613,190 | 362,412 | 1,548,045 | 31,968 |
 | Draw commands, model only | 222 | 57 | 102 | 4 |
 | Textures | 12 | 17 | 24 | 3 |
 | Memory for textures (calculated) | about 820 MB | 14 MB | 70 MB | 4 MB |
@@ -99,7 +99,7 @@ New nodes, all without a turn of their own, so rotation 0 is the closed case at 
 | `Step_Frame` > `Stepper` > `Pawl_*` | `Inside` | Frame under the keys, low shaft, pawls. Not animated yet. |
 | `Release_Lever` | `Inside` | Lever at the reflector. Not animated. |
 
-Materials: `Enigma_Wood`, `Enigma_EndGrain`, `Enigma_Paint`, `Enigma_Metal`, `Enigma_Satin`, `Enigma_Bakelite`, `Enigma_Cable`, `Enigma_Wire`, `Enigma_Plug` (two of them, resin and metal), `Enigma_Label`, `Enigma_Engraving`, `Glass_Window`, `Glass_Bulb`, `Filter_Green`. The colour of metal, satin, bakelite and wires sits in the vertices.
+Materials: `Enigma_Wood`, `Enigma_EndGrain`, `Enigma_Paint`, `Enigma_Metal`, `Enigma_Satin`, `Enigma_Bakelite`, `Enigma_Enamel` (the shield over the rotors: pictures of the bakelite, worn like paint), `Enigma_Cable`, `Enigma_Wire`, `Enigma_Plug` (two of them, resin and metal), `Enigma_Label`, `Enigma_Engraving`, `Glass_Window`, `Glass_Bulb`, `Filter_Green`. The colour of metal, satin, bakelite and wires sits in the vertices.
 
 `enigma-case.glb` has the root `Enigma` with one mesh `Case` (`Case_Wood`, `Case_EndGrain`, `Case_Fittings`, `Case_Matte`): only the outside of the closed box, in the same place and size.
 
