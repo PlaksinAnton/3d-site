@@ -4,6 +4,7 @@ import { BODY, bounds, readSource } from './source.mjs';
 import { isText } from './labels.mjs';
 import { drape } from './drape.mjs';
 import { WIRE, loom, soften, wireShape } from './loom.mjs';
+import { stepping } from './stepping.mjs';
 import { simplify } from './simplify.mjs';
 import { IDENTITY, circle, lathe, merge, move, placed, plate, scale, times, tube, turn } from './shapes.mjs';
 
@@ -19,7 +20,7 @@ const TINT = {
   black: [0.030, 0.026, 0.023], brown: [0.060, 0.031, 0.017], leather: [0.13, 0.055, 0.024], thread: [0.55, 0.44, 0.24],
   red: [0.33, 0.016, 0.011], cream: [0.84, 0.76, 0.58], film: [0.075, 0.062, 0.043], rubber: [0.020, 0.019, 0.018],
   aluminium: [0.80, 0.80, 0.79], silver: [0.80, 0.77, 0.70], milk: [0.56, 0.57, 0.55], board: [0.066, 0.024, 0.015], sheet: [0.026, 0.026, 0.031],
-  wireRed: [0.30, 0.028, 0.018], wireGrey: [0.34, 0.29, 0.20],
+  fibre: [0.17, 0.035, 0.022], wireRed: [0.30, 0.028, 0.018], wireGrey: [0.34, 0.29, 0.20],
 };
 const SURFACE = { nickel: 'metal', steel: 'metal', brass: 'metal', tungsten: 'metal', aluminium: 'satin', silver: 'satin' }; // the rest is bakelite
 
@@ -50,15 +51,32 @@ const lampWindow = (segments) => [{ surface: 'glass', shape: turned([[7.2, -2.2]
 
 // The cover over rotors and lamps, with clean round holes. From left to right each rotor has a window for its
 // number and then a slot for its thumbwheel.
+const LAMP_ROWS = [[158, 9], [178, 8], [198, 9]]; // z and number of lamps
 function cover(segments) {
   const box = (x, z, w, d, r) => [[x - w / 2, z - d / 2, r], [x - w / 2, z + d / 2, r], [x + w / 2, z + d / 2, r], [x + w / 2, z - d / 2, r]];
   const hole = (x, z, r) => circle(r, segments).map(([a, b]) => [x + a, z + b]);
-  const lamps = [[158, 9], [178, 8], [198, 9]].flatMap(([z, count]) => Array.from({ length: count }, (_, i) => hole(-24 * ((count - 1) / 2) + 24 * i, z, 7.22)));
+  const lamps = LAMP_ROWS.flatMap(([z, count]) => Array.from({ length: count }, (_, i) => hole(-24 * ((count - 1) / 2) + 24 * i, z, 7.22)));
   return placed(plate([[-124, 1, 0.5], [-124, 215, 0.5], [124, 215, 0.5], [124, 86, 0.5], [70, 86, 0.5], [70, 1, 0.5]], 2.6, {
-    bevel: 0.35, tile: TILE.paint, steps: 3,
+    bevel: 0.35, tile: TILE.paint, steps: 2,
     holes: [...lamps, ...[-112, 112].map((x) => hole(x, 178, 4.21)), hole(100, 118, 9.02),
       ...[-52, -14, 24].flatMap((x) => [box(x + NUMBERS_AT, 83, 10, 15, 1.6), box(x + WHEEL_AT, 83, 7.6, 70, 2)])],
   }), IDENTITY);
+}
+
+// Under the windows lies one film with the letters, cream coloured on its back. A black mask holds it from below,
+// with a collar round each lamp, so that a lamp lights only its own letter.
+const lampCollar = (segments) => [{ ...lookOf('black'), shape: turned([[8.5, 0], [8.5, -5.2, 0.4], [9.5, -5.2, 0.5], [9.9, 0]], { segments, tile: TILE.bakelite }) }];
+function lampMask() {
+  const width = 107, from = 147.2, to = 208.8, at = [];
+  for (const [z, count] of LAMP_ROWS) for (let i = 0; i < count; i++) at.push([24 * (i - (count - 1) / 2), z]);
+  const sheet = (w, a, b, r) => [[-w, a, r], [-w, b, r], [w, b, r], [w, a, r]];
+  const nut = turned([[0, -1.5], [2.1, -1.5, 0.3], [2.3, 0]], { segments: 6, tile: TILE.metal });
+  const nuts = [[-104, 149.6], [104, 149.6], [-104, 206.4], [104, 206.4]].map(([x, z]) => placed(nut, move(x, -2, z)));
+  return [
+    { ...lookOf('cream'), shape: placed(plate(sheet(width, from, to, 1), 0.4, { bevel: 0.1, tile: TILE.bakelite }), move(0, -0.8, 0)) },
+    { surface: 'paint', shape: placed(plate(sheet(width, from, to, 1), 1.2, { bevel: 0.2, steps: 1, tile: TILE.paint, holes: at.map(([x, z]) => circle(8.9, 24).map(([a, b]) => [x + a, z + b])) }), move(0, -2, 0)) },
+    { ...lookOf('steel'), shape: merge(nuts) },
+  ];
 }
 
 // Flat-topped bulb, screwed in so deep that little of the brass shows. The origin is the top of the lamp board.
@@ -185,15 +203,17 @@ export function refit(source) {
   flap.translation = HINGE.map((v) => v / mm);
   const shifted = (part, x) => ({ ...part, position: part.position.map((v, i) => (i % 3 ? v : v + x / mm)) });
   source.parts = source.parts.map((part) => {
-    const { min, max } = bounds(part.position), width = (max[0] - min[0]) * mm, z = min[2] * mm;
+    const { min, max } = bounds(part.position), width = (max[0] - min[0]) * mm;
     if (/^Rotor_/.test(part.group) && isText(part)) return shifted(part, NUMBERS_AT - 2.5);
-    if (part.node === 'Chassis' && part.material === 'Enigma_Parts' && z < -20 && z > -40) return shifted(part, -6); // pawls stay under their ratchets
+    if (part.node === 'Case_Base' && width < 3 && Math.min(Math.abs(min[0]), Math.abs(max[0])) * mm > 142) return shifted(part, min[0] > 0 ? -0.65 : 0.65); // catches of the lid touch their plates
+    if (part.node === 'Keyboard_Plate' && width.toFixed(0) === '222') return { ...part, position: part.position.map((v, i) => (i % 3 ? v : v * 1.123)) }; // bars under the keys reach the walls
     if (part.node !== 'Cover') return part;
     if (isText(part) || /^(9.9|15.0)$/.test(width.toFixed(1))) return shifted(part, NUMBERS_AT - 2.5); // window, its frame and number
     return width.toFixed(1) === '11.6' ? shifted(part, WHEEL_AT + 10) : part; // raised rim of the slot
   }).filter((part) => {
     const size = sizeOf(part), { min } = bounds(part.position);
     if (part.node === 'Case_Base' && min[1] < -0.003) return false; // feet
+    if (part.node === 'Chassis' && part.material === 'Enigma_Parts' && min[2] * mm < -14 && min[2] * mm > -40 && size[1] < 40) return false; // loose hooks before the rotors, see stepping.mjs
     if (part.group !== 'Case_Flap') return true;
     if (part.material === 'Enigma_Wood') return size[1] > 50; // no rails inside
     return part.material !== 'Enigma_Parts' || min[1] > 0.02; // the two short hinges outside
@@ -319,12 +339,13 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
 
   const parts = source.parts.filter((p) => !isText(p) && !/^Rotor_/.test(p.group));
   const slots = parts.filter((p) => p.material === 'Enigma_Parts' && p.index.length === 36);
-  const cables = [], screws = new Map(), places = { key: [], window: [], bulb: [], jackA: [], jackB: [] };
+  const cables = [], screws = new Map(), places = { key: [], window: [], collar: [], bulb: [], jackA: [], jackB: [] };
 
   for (const part of parts) {
     const size = sizeOf(part), middle = middleOf(part), triangles = part.index.length / 3, { node, group, material } = part;
     if (slots.includes(part) || material === 'Metal_Plain' || node === 'Wiring') continue;
     if (/^(Entry_Disc|Reflector|Spindle)$/.test(node)) continue;
+    if (node === 'Letter_Film' && size[0] > 200) { add('LampMask', lampMask(), [at(group, IDENTITY)]); continue; }
     if (node === 'Cover' && size[0] > 240) {
       random(); random();
       out.push({ name: 'Cover_Plate', surface: 'paint', shape: cover(segments), places: [at(group, IDENTITY)] });
@@ -336,7 +357,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
     }
     if (/^Lamp_.$/.test(node)) { if (material === 'Glass_Bulb') places.bulb.push(at(group, times(move(middle[0], 83, middle[2]), turn('y', random() * 6)))); continue; }
     if (node === 'Lamp_Board' && size[0] < 12) continue;
-    if (node === 'Cover' && triangles === 576) { places.window.push(at(group, move(middle[0], 2.6, middle[2]))); continue; }
+    if (node === 'Cover' && triangles === 576) { places.window.push(at(group, move(middle[0], 2.6, middle[2]))); places.collar.push(at(group, move(middle[0], -1.9, middle[2]))); continue; }
     if (node === 'Cover' && material === 'Glass_Window' && triangles === 480) continue;
     if (node === 'Plugboard' && triangles === 468) { places[size[0] < 7.5 ? 'jackA' : 'jackB'].push(at(group, times(move(middle[0], middle[1], 141.5), turn('x', PI / 2)))); continue; }
     if (material === 'Enigma_Parts' && triangles === 224) {
@@ -375,12 +396,19 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
 
   add('Key', key(segments), places.key, true);
   add('Window', lampWindow(segments), places.window, true);
+  add('Collar', lampCollar(segments), places.collar, true);
   add('Bulb', bulb(bulbs), places.bulb, true);
   add('JackA', jack(3.5, segments / 2), places.jackA, true);
   add('JackB', jack(4, segments / 2), places.jackB, true);
   for (const [name, s] of screws) add(name, [{ ...s.look, shape: screw(s.radius, s.height) }], s.places);
   add('Rotor', rotor(), ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].map((g) => at(g, IDENTITY)));
   hinge().forEach((p) => add(p.name, [p], [at(p.group, p.group === BODY ? move(0, HINGE[1], HINGE[2]) : IDENTITY)]));
+  const { paint, ...metal } = stepping(TILE), tones = { steel: 'nickel', grey: 'steel', dark: 'tungsten', black: 'rubber', fibre: 'fibre' };
+  for (const [part, shapes] of Object.entries(metal)) add(`Stepping_${part}`, [{ ...lookOf(tones[part]), shape: merge(shapes) }], [at(BODY, IDENTITY)]);
+  // The lamp board stands on four posts.
+  const post = turned([[4.2, 13], [4.2, 14.2, 0.3], [2.8, 14.6, 0.3], [2.8, 80.1]], { segments: 12, tile: TILE.metal });
+  add('LampPost', [{ ...lookOf('steel'), shape: merge([-114, 114].flatMap((x) => [-8, 48].map((z) => placed(post, move(x, 0, z))))) }], [at(BODY, IDENTITY)]);
+  add('Stepping_frame', [{ surface: 'paint', shape: merge(paint) }], [at(BODY, IDENTITY)]);
   const axis = move(0, 63, -75);
   add('Spindle', spindle(), [at(BODY, axis)]);
   add('Reflector', reflector(), [at(BODY, axis)]);
