@@ -243,7 +243,9 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     gaps.push(gap);
     if (gaps.length > 9) gaps.shift();
     if (!saving) return true;
-    const refresh = 1000 / gaps.toSorted((a, b) => a - b)[gaps.length >> 1];
+    const usual = gaps.toSorted((a, b) => a - b)[gaps.length >> 1];
+    ticks += Math.max(0, Math.round(gap / usual) - 1); // refreshes the browser missed count too
+    const refresh = 1000 / usual;
     return ticks >= (drifting ? Math.round(refresh / DRIFT) : Math.floor(refresh / SMOOTH + 0.1));
   }
 
@@ -292,7 +294,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     placePoints();
     for (const listener of frameListeners) listener(time);
     const sharp = renderer.getPixelRatio() === density;
-    if (busy || dustTime || (!sharp && !trail)) invalidate();
+    if (busy || rehearsal || dustTime || (!sharp && !trail)) invalidate();
     else last = 0;
   }
 
@@ -508,10 +510,13 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     scene.add(root);
     renderer.setScissor(0, 0, 1, 1);
     renderer.setScissorTest(true);
-    renderer.shadowMap.needsUpdate = true;
+    // A machine that is already on the table keeps its shadow and is left out of this drawing.
+    if (model) model.visible = false;
+    else renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     renderer.setScissorTest(false);
-    renderer.shadowMap.needsUpdate = true;
+    if (model) model.visible = true;
+    else renderer.shadowMap.needsUpdate = true;
     scene.remove(root);
     show(false);
     batch.forEach((mesh, i) => { mesh.frustumCulled = culled[i]; });
@@ -556,24 +561,42 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     invalidate();
   }
 
+  // Comes twice: first the light version, then the full one in its place, in the same position.
   async function setMachine(root) {
     tuneMaterials(root);
-    machine.bind(root); // before the shaders are compiled: it changes those of the cables
+    const nodes = machine.prepare(root); // before the shaders are compiled: it changes those of the cables
     await warmUp(root);
     root.updateMatrixWorld(true);
-    levels = createLevels(root);
+    const newLevels = createLevels(root);
     orderParts(root);
-    machine.nodes.setCablesGone(0); // absent at the start, but they have to be ready too
+    nodes.setCablesGone(0); // absent at the start, but they have to be ready too
     await rehearse(root);
-    machine.apply();
+    machine.take(nodes);
+    levels?.choose(camera, null); // so that the old full shapes are freed too
+    levels = newLevels;
     scene.remove(standIn);
-    if (model) scene.remove(model);
+    if (model) {
+      scene.remove(model);
+      free(model);
+    }
     model = root;
     scene.add(root);
     hits = createHitAreas(root);
     for (const point of points) point.node = root.name === point.on ? root : root.getObjectByName(point.on);
     modelChanged = true;
     changed();
+  }
+
+  // Gives the memory of the graphics card back.
+  function free(root) {
+    root.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      mesh.dispatchEvent({ type: 'dispose' }); // the places of the copies
+      for (const geometry of [mesh.geometry, ...(mesh.userData.levels ?? []).map((level) => level.geometry)]) geometry.dispose();
+      mesh.customDepthMaterial?.dispose();
+      for (const value of Object.values(mesh.material)) if (value?.isTexture) value.dispose();
+      mesh.material.dispose();
+    });
   }
 
   function setQuality({ pixelRatio, shadows, effects: showEffects, saving: save }) {

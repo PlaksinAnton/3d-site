@@ -10,6 +10,7 @@ const narrow = matchMedia('(max-width: 899px)');
 let viewer = null;
 let introPlayed = false;
 let machineReady = null; // promise of the model standing on the table
+let fullReady = null; // promise of the full version in its place
 let shownBytes = 0; // share of the model that has arrived, 0..1
 
 // Menu
@@ -76,7 +77,9 @@ async function set3DUp() {
   // The files start downloading before the 3D code is here.
   let giveRenderer;
   const renderer = new Promise((resolve) => { giveRenderer = resolve; });
-  const machineFile = loadMachine({ tier: quality.tier, renderer, onProgress: showProgress });
+  // The computer version is large. A light one that looks the same from afar opens the case.
+  const inTwoSteps = quality.tier === 'desktop';
+  const machineFile = loadMachine({ name: inTwoSteps ? 'first' : quality.tier, renderer, onProgress: showProgress });
   const tableFiles = loadTable(quality);
   const caseFile = loadCase();
   tableFiles.catch(() => {});
@@ -84,11 +87,14 @@ async function set3DUp() {
   machineFile.catch(() => {}); // handled below, once the viewer exists
 
   const { createViewer } = await import('./viewer.js');
+  let introOver;
+  const afterIntro = new Promise((resolve) => { introOver = resolve; });
   const caseButton = $('#case-button');
   viewer = createViewer(stage, $('#points'), {
     onIntro(playing) {
       watch?.pause(playing);
       if (playing && !skipped) skipButton.textContent = 'Skip intro';
+      if (!playing) introOver();
       if (!playing && document.activeElement === skipButton) stage.focus();
     },
     onChange({ caseOpen }) {
@@ -111,6 +117,11 @@ async function set3DUp() {
     performance.mark('model-ready');
   });
   machineReady.catch(giveUp3D);
+  // The full version follows and is unpacked only after the intro, so that the case opens smoothly.
+  fullReady = machineReady.then(async () => {
+    if (inTwoSteps) await viewer.setMachine(await loadMachine({ name: quality.tier, renderer, ready: afterIntro }));
+    performance.mark('model-full');
+  }).catch((error) => console.warn('No full model:', error));
 
   caseButton.addEventListener('click', () => viewer.setCaseOpen(caseButton.dataset.open !== 'true'));
   $('#turn-left').addEventListener('click', () => viewer.turn(-Math.PI / 4));
@@ -195,6 +206,7 @@ function setUpMeasuring(watch) {
     run.textContent = 'Measuring…';
     if (!await skipToMachine()) return;
     watch?.pause(true); // the quality must not change halfway
+    await fullReady;
     const { measure } = await import('./perf.js');
     const rows = await measure(viewer);
     watch?.pause(false);

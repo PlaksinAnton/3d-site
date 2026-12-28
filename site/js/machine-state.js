@@ -21,18 +21,25 @@ export class MachineState {
   }
 
   // The state exists before the model does; it is applied as soon as the model arrives.
-  bind(root) {
+  bind(root) { this.take(this.prepare(root)); }
+
+  take(nodes) {
+    this.nodes = nodes;
+    this.apply();
+  }
+
+  // Finds the moving parts of a model that is not shown yet.
+  prepare(root) {
     const node = (name) => {
       const found = root.getObjectByName(name);
       if (!found) throw new Error(`Model has no node "${name}"`);
       return found;
     };
     const cables = [1, 2, 3, 4, 5, 6].map((i) => node(`Cable_${i}`));
-    this.nodes = {
+    return {
       lid: node('Case_Lid'), flap: node('Case_Flap'), cover: node('Cover'), setCablesGone: createCables(cables),
       rotors: Object.fromEntries(ROTORS.map((name) => [name, node(name)])),
     };
-    this.apply();
   }
 
   isOpen(part) { return this.goal[part] === 1; }

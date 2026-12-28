@@ -6,13 +6,20 @@ const DECODERS = new URL('../vendor/three/libs/basis/', import.meta.url).href;
 // Unpacked sizes, written in by tools/build.mjs. Servers do not tell them for compressed files.
 const SIZES = typeof ASSET_BYTES === 'undefined' ? {} : ASSET_BYTES;
 
-// tier: 'mobile' or 'desktop'. onProgress gets { loaded, total } in bytes; total is 0 if unknown.
+// name: 'first', 'desktop' or 'mobile', see tools/model/first.mjs. onProgress gets { loaded, total } in bytes; total is 0 if unknown.
 // `renderer` may be a promise: it tells which compressed texture formats the video card reads.
-export async function loadMachine({ tier, renderer, onProgress }) {
-  const bytes = download(new URL(`enigma-${tier}.glb`, ASSETS), 'low', onProgress);
+// Unpacking waits for the promise `ready`, if there is one.
+export async function loadMachine({ name, renderer, onProgress, ready }) {
+  const bytes = download(new URL(`enigma-${name}.glb`, ASSETS), 'low', onProgress).then(async (data) => {
+    performance.mark(`${name}-downloaded`);
+    await ready;
+    return data;
+  });
   bytes.catch(() => {}); // it may fail before the parser is here to notice
   const { parseModel } = await import('./model-parser.js');
-  return parseModel(bytes, renderer, DECODERS);
+  const root = await parseModel(bytes, renderer, DECODERS);
+  performance.mark(`${name}-unpacked`);
+  return root;
 }
 
 // The closed case that stands under the lamp while the machine is still loading.
