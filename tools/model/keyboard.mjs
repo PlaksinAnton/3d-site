@@ -26,18 +26,21 @@ export function keyboard(keys) {
 
   // The box of the lamps: grey metal with sides. The hole on the right is a socket for testing a lamp.
   const [w, back, front] = [107.5, -13, 53], sides = [];
-  const socket = [100, 20];
-  sides.push(lying(rect(-w, back, w, front, 1.6), 80, 3, { bevel: 0.7, steps: 3, tile: TILE.bakelite, holes: [circle(5.6, 40).map(([a, b]) => [socket[0] + a, socket[1] + b])] }));
+  const socket = [98, 20]; // the labels round the test places need room up to the edge of the box
+  sides.push(lying(rect(-w, back, w, front, 1.6), 80, 3, { bevel: 0.7, steps: 3, tile: TILE.bakelite, holes: [circle(4.8, 40).map(([a, b]) => [socket[0] + a, socket[1] + b])] }));
   for (const x of [-w, w - 1.6]) sides.push(acrossX([[back, 58, 2], [back, 81, 1], [front, 81, 1], [front, 58, 2]], x, 1.6, { bevel: 0.4, tile: TILE.bakelite }));
   put('Inside', 'olive', 'In_Lamp_Box', ...sides);
   put('Inside', 'brown', 'In_Lamp_Box_Boards', ...[back + 1, front - 3].map((z) => facing(rect(-w + 1.6, 64, w - 1.6, 80.2, 0.4), z, 2, { tile: TILE.bakelite })));
-  put('Inside', 'brass', 'In_Lamp_Socket', placed(turned([[5.6, 76], [5.6, 82.9, 0.1], [5.2, 82.9, 0.1], [5.2, 76.5], [0, 76.5]].toReversed(), { segments: 32, tile: TILE.metal }), move(socket[0], 0, socket[1])));
-  // The two curved labels at the test places.
-  const label = (x, turnBy) => {
-    const n = 20, span = 1.25, ring = (r, a, b) => Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [x + r * cos(t), socket[1] - r * sin(t)]; });
-    return lying([...ring(14.2, turnBy - span, turnBy + span), ...ring(9.4, turnBy + span, turnBy - span)], 83, 0.4, { bevel: 0.1 });
+  put('Inside', 'brass', 'In_Lamp_Socket', placed(turned([[4.8, 76], [4.8, 82.9, 0.1], [4.4, 82.9, 0.1], [4.4, 76.5], [0, 76.5]].toReversed(), { segments: 32, tile: TILE.metal }), move(socket[0], 0, socket[1])));
+  // The two curved labels at the test places, with round ends and a rivet in each.
+  const rivets = [], label = (x, turnBy) => {
+    const n = 24, span = 1.2, mid = 7.9, half = 1.55, ring = (r, a, b) => Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [x + r * cos(t), socket[1] - r * sin(t)]; });
+    const end = (a, from) => Array.from({ length: 9 }, (_, i) => { const b = from + (PI * (i + 1)) / 10; return [x + mid * cos(a) + half * cos(b), socket[1] - mid * sin(a) - half * sin(b)]; });
+    const [a, b] = [turnBy - span, turnBy + span];
+    for (const t of [a, b]) rivets.push(placed(turned([[1.1, 0], [0.9, 0.35, 0.3], [0, 0.5]], { segments: 14, tile: TILE.metal }), move(x + mid * cos(t), 83.35, socket[1] - mid * sin(t))));
+    return lying([...ring(mid + half, a, b), ...end(b, b), ...ring(mid - half, b, a), ...end(a, a + PI)], 83, 0.4, { bevel: 0.1, smooth: true });
   };
-  put('Inside', 'aluminium', 'In_Lamp_Labels', label(94.4, 0), label(-94.4, PI));
+  put('Inside', 'plate', 'In_Lamp_Labels', label(socket[0], 0), label(-socket[0], PI), ...rivets);
 
   // Posts: long ones with a thread for the two screws of the cover, short ones for the box and the guide plate.
   const posts = [[-112, 40], [112, 40]].map(([x, z]) => placed(turned([[0, FLOOR], [3.6, FLOOR, 0.2], [3.6, 86, 0.5], [1.9, 86, 0.3], [1.9, 78]], { segments: 24, tile: TILE.metal }), move(x, 0, z)));

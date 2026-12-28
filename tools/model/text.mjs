@@ -73,7 +73,7 @@ export const INSTRUCTIONS = `1.|Zur Säuberung der Walzenkontakte alle Walzen me
 |Reihe am Steckerbrett und die Kabelprüflampe auf der linken Lampenfeldseite.
 7.|Walzenachse und Walzenbuchsen sind sauber zu halten und wie alle übrigen Lagerstellen hin und|
 |wieder mit harz- und säurefreiem Öl leicht einzufetten. Die festen Kontakte der Walzen sind alle|
-|6–8 Wochen mit Polierpapier überzuschleifen und mit einem wenig getränkten Öllappen abzureiben.|
+|6—8 Wochen mit Polierpapier überzuschleifen und mit einem wenig getränkten Öllappen abzureiben.|
 |Die Tastenkontakte, die Lampenkontakte und die Kurzschlußbleche sind vor Öl zu schützen.
 8.|Schlüsselangaben erfolgen entweder durch Zahlen oder Buchstaben.
 |Zum Umsetzen der Zahlen in Buchstaben oder umgekehrt dient nachstehende Tafel:`.split('\n').map((line) => line.split('|'));

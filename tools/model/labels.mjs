@@ -47,8 +47,8 @@ function newLines() {
   // Inside.
   put('Cover_Inside', 'down', RED, 0.73, 'Nur Glühlampen mit 12 mm', { font: 'narrow', size: 5, at: [39, 25.6] }, 0.35);
   put('Cover_Inside', 'down', RED, 0.73, 'Durchmesser verwenden.', { font: 'narrow', size: 5, at: [39, 17.2] }, 0.35);
-  put('Inside', 'up', RED, 83.43, 'Lampenprüfung', { font: 'narrow', size: 2.7, at: [94.4, -20], arc: [10.5, 0] }, 0.6);
-  put('Inside', 'up', RED, 83.43, 'Kabelprüfung', { font: 'narrow', size: 2.7, at: [-94.4, -20], arc: [10.5, Math.PI] }, 0.6);
+  put('Inside', 'up', RED, 83.43, 'Lampenprüfung', { font: 'narrow', size: 1.75, at: [98, -20], arc: [7.05, 0] }, 0.6);
+  put('Inside', 'up', RED, 83.43, 'Kabelprüfung', { font: 'narrow', size: 1.75, at: [-98, -20], arc: [7.05, Math.PI] }, 0.6);
   // The plate with the number. The museum hides the number of its machine, so there is only the maker, /jla/, and the year.
   put('Body', 'up', WHITE, 90.33, 'A', { size: 3, at: [0, -126.4] });
   put('Body', 'up', WHITE, 90.33, '/jla/42', { size: 2.4, at: [0, -133] });
@@ -57,13 +57,13 @@ function newLines() {
   memo('Zur Beachtung!', { font: 'jostBold', size: 5.2, at: [0, 211.4] });
   memo('Beachte die Gebrauchsanleitung für die Chiffriermaschine (H. Dv. g. 13)', { font: 'jostBold', size: 2.9, at: [0, 206.3], width: 152 });
   INSTRUCTIONS.forEach(([number, text, full], i) => {
-    const y = 201.2 - i * 3.44;
+    const y = 201.2 - i * 3.44 - (i === INSTRUCTIONS.length - 1 ? 1.2 : 0);
     if (number) memo(number, { font: 'jost', size: 2.25, at: [-83, y], align: 0 });
     memo(text, { font: 'jost', size: 2.25, at: [-78, y], align: 0, width: full === undefined ? undefined : 160 });
   });
   [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].forEach((c, i) => {
-    memo(c, { font: 'jost', size: 2, at: [-76 + i * 6.1, 115.4] });
-    memo(String(i + 1).padStart(2, '0'), { font: 'jost', size: 2, at: [-76 + i * 6.1, 111.4] });
+    memo(c, { font: 'jost', size: 2, at: [-76 + i * 6.1, 122.6] });
+    memo(String(i + 1).padStart(2, '0'), { font: 'jost', size: 2, at: [-76 + i * 6.1, 118.6] });
   });
   return lines.map((l) => ({ ...l, min: [...l.min, l.n], max: [...l.max, l.n], letters: [{ contours: l.contours }] }));
 }

@@ -26,7 +26,7 @@ const VARIANTS = {
   // The best picture, whatever it weighs. Every device loads this one until the look is approved.
   desktop: { shape: { detail: 0.01, segments: 128, bulbs: 64, fine: 5 }, wood: 3072, tile: 2048, orm: 1024, normal: 2048, woodNormal: 2048, wear: 4096, wearQuality: 255, label: 4096, quality: 255, fine: true },
 };
-const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', end: 'Enigma_EndGrain', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', wire: 'Enigma_Wire', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
+const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', enamel: 'Enigma_Enamel', end: 'Enigma_EndGrain', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', wire: 'Enigma_Wire', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
 const FILES = { end: 'endgrain' };
 const CLEAR = ['glass', 'bulb', 'filter'];
 const mm = 1000;
@@ -80,9 +80,10 @@ async function buildModel(name, settings) {
         .setMetallicRoughnessTexture(shared.orm).setNormalTexture(shared.normal).setMetallicFactor(0);
       if (surface === 'cable') made.setBaseColorFactor([0.5, 0.52, 0.58, 1]); // the cords of the front are black
     } else {
-      const { color, orm, normal } = await tile(surface);
+      const { color, orm, normal } = await tile(surface === 'enamel' ? 'bakelite' : surface);
       made.setBaseColorTexture(color).setMetallicRoughnessTexture(orm).setNormalTexture(normal).setMetallicFactor(surface === 'metal' || surface === 'satin' ? 1 : 0);
       made.setExtras({ wear: NAMES[surface] });
+      if (surface === 'enamel') made.setRoughnessFactor(0.8);
     }
     made.setOcclusionTexture(wear).getOcclusionTextureInfo().setTexCoord(1);
     return made;
@@ -135,7 +136,7 @@ function distances(field, size, test) {
 }
 
 function tinted(piece) {
-  const count = piece.shape.position.length / 3, wanted = ['metal', 'satin', 'bakelite', 'wire'].includes(piece.surface);
+  const count = piece.shape.position.length / 3, wanted = ['metal', 'satin', 'bakelite', 'enamel', 'wire'].includes(piece.surface);
   if (!wanted) return piece.shape;
   const color = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) color.set(piece.tint, i * 3);
@@ -330,7 +331,7 @@ function outside(shape) {
     const v = [shape.index[t], shape.index[t + 1], shape.index[t + 2]];
     const middle = [0, 1, 2].map((k) => v.reduce((s, i) => s + shape.position[i * 3 + k], 0) / 3);
     const [x, y, z] = middle;
-    const inside = Math.abs(x) < 138.5 && y > 0.5 && y < 151.5 && z > -169 && z < 168.5;
+    const inside = Math.abs(x) < 138.5 && y > 0.5 && y < 151.5 && z > -169 && z < (y < 16 ? 150 : 168.5); // the sill shows in the slit under the front board
     if (!inside) index.push(...v);
   }
   return { ...shape, index: Uint32Array.from(index) };

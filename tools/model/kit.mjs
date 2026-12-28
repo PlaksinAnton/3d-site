@@ -14,9 +14,9 @@ export const TINT = {
   aluminium: [0.80, 0.80, 0.79], silver: [0.80, 0.77, 0.70], milk: [0.56, 0.57, 0.55], board: [0.066, 0.024, 0.015], sheet: [0.026, 0.026, 0.031],
   plate: [0.46, 0.44, 0.41], zinc: [0.17, 0.175, 0.165], // dull sheet nickel and zinc: as bare metal they mirror the dark room and turn black
   paper: [0.82, 0.77, 0.63], cord: [0.10, 0.075, 0.05],
-  olive: [0.30, 0.275, 0.215], ink: [0.022, 0.021, 0.020], cloth: [0.17, 0.062, 0.026], fibre: [0.17, 0.035, 0.022], wireRed: [0.30, 0.028, 0.018], wireGrey: [0.34, 0.29, 0.20],
+  gun: [0.2, 0.19, 0.17], enamel: [0.027, 0.028, 0.029], olive: [0.30, 0.275, 0.215], ink: [0.022, 0.021, 0.020], cloth: [0.17, 0.062, 0.026], fibre: [0.17, 0.035, 0.022], wireRed: [0.30, 0.028, 0.018], wireGrey: [0.34, 0.29, 0.20],
 };
-const SURFACE = { cloth: 'wire', cord: 'wire', wireRed: 'wire', nickel: 'metal', steel: 'metal', brass: 'metal', tungsten: 'metal', aluminium: 'satin', silver: 'satin' }; // the rest is bakelite
+const SURFACE = { enamel: 'enamel', cloth: 'wire', cord: 'wire', wireRed: 'wire', nickel: 'metal', steel: 'metal', brass: 'metal', tungsten: 'metal', aluminium: 'satin', silver: 'satin' }; // the rest is bakelite
 
 export const lookOf = (name) => ({ surface: SURFACE[name] ?? 'bakelite', tint: TINT[name] });
 let seed = 7, steps = 3, dense = 1;

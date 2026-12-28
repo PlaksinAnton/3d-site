@@ -94,15 +94,17 @@ export function cover(segments) {
 // It has the windows of the numbers. Its own space: the origin is the axis of its hinge.
 function shield(put) {
   const [x0, x1] = SHIELD.x, sheet = [], frames = [], screws = [], black = [], glass = [];
-  const axis = [63 - 101 - SHIELD.at[1], -75 + 158 - SHIELD.at[2]], base = -1.7, thick = 1.2; // the axis of the rotors as y, z
+  const axis = [63 - 101 - SHIELD.at[1], -75 + 158 - SHIELD.at[2]], base = -1.7, thick = 1.9; // the axis of the rotors as y, z
   const wheels = ROTORS.map((x) => x + 7.6), windows = ROTORS.map((x) => x - 7.6);
-  sheet.push(lying(rect(x0, 2.4, x1, SHIELD.depth, 1), base, thick, { bevel: 0.3, tile: TILE.paint, holes: [...windows.map((x) => window_(x, axis[1], 9, 13, 0.6)), ...wheels.map((x) => window_(x, axis[1], 7.8, 66, 1.5))] }));
+  sheet.push(lying(rect(x0, 2.4, x1, SHIELD.depth, 1), base, thick, { bevel: 0.7, steps: 3, tile: TILE.bakelite, holes: [...windows.map((x) => window_(x, axis[1], 9, 13, 0.6)), ...wheels.map((x) => window_(x, axis[1], 7.8, 66, 1.5))] }));
+  // The bare edge of the sheet, where the black has worn off, stands out by a hair.
+  const bare = lying(rect(x0 - 0.35, 2.05, x1 + 0.35, SHIELD.depth + 0.35, 1.2), base, 0.95, { bevel: 0.25, holes: [rect(x0 + 0.6, 3, x1 - 0.6, SHIELD.depth - 0.6, 0.5)] });
   // A hump: a bent strip over the wheel between two cheeks.
   const [outer, inner, floor] = [53.4, 51.9, base + 0.6], half = (r) => Math.acos((floor - axis[0]) / r);
   const line = (r, n, to = half(r)) => Array.from({ length: n + 1 }, (_, i) => { const a = -to + (2 * to * i) / n; return [axis[1] + r * sin(a), axis[0] + r * cos(a)]; });
   for (const x of wheels) {
-    black.push(acrossX([...line(outer, 40), ...line(inner, 40).reverse()], x - 5, 10, { bevel: 0.7, steps: 3, tile: TILE.paint }));
-    for (const s of [x - 5, x + 3.9]) black.push(acrossX(line(outer - 0.4, 40), s, 1.1, { bevel: 0.3, tile: TILE.paint }));
+    black.push(acrossX([...line(outer, 40), ...line(inner, 40).reverse()], x - 5, 10, { bevel: 0.7, steps: 3, tile: TILE.bakelite }));
+    for (const s of [x - 5, x + 3.9]) black.push(acrossX(line(outer - 0.4, 40), s, 1.1, { bevel: 0.3, tile: TILE.bakelite }));
   }
   for (const x of windows) {
     const z = axis[1];
@@ -111,8 +113,8 @@ function shield(put) {
     for (const s of [-10.8, 10.8]) screws.push(screwAt([x, base + thick + 0.7, z + s], '+y', 2, 0.8));
     glass.push(lying(window_(x, z, 9, 13, 0.4), base + 0.5, 0.4, { bevel: 0.05 }));
   }
-  put('Rotor_Shield', 'paint', 'Rotor_Shield_Sheet', ...sheet, ...black);
-  put('Rotor_Shield', 'plate', 'Rotor_Shield_Frames', ...frames);
+  put('Rotor_Shield', 'enamel', 'Rotor_Shield_Sheet', ...sheet, ...black);
+  put('Rotor_Shield', 'plate', 'Rotor_Shield_Frames', ...frames, bare);
   put('Rotor_Shield', 'nickel', 'Rotor_Shield_Pin', shaftX([0, 0], 1.9, x0 + 9, x1 - 9, 20), lying(rect(x0 + 9, 0, x1 - 9, 6, 0.4), base + thick, 0.6, { bevel: 0.15 }));
   put('Rotor_Shield', 'steel', 'Rotor_Shield_Screws', ...screws);
   put('Rotor_Shield', 'glass', 'Rotor_Shield_Glass', ...glass);

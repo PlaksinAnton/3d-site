@@ -7,6 +7,7 @@ import * as THREE from 'three';
 // Keys are what the model writes into its materials as `wear`.
 const WORN = {
   Enigma_Paint: { color: 0x9a948a, metal: 1, rough: 0.38, from: 0.5, to: 0.78, dirt: 0.25, chips: 0.7 },
+  Enigma_Enamel: { color: 0x9a948a, metal: 1, rough: 0.38, from: 0.4, to: 0.64, dirt: 0.2, chips: 0.8 },
   Enigma_Metal: { color: null, metal: 1, rough: 0.2, from: 0.3, to: 0.8, dirt: 0.32, chips: 0.35 },
   Enigma_Satin: { color: null, metal: 1, rough: 0.25, from: 0.35, to: 0.9, dirt: 0.3, chips: 0.1, clean: 0.45 },
   Enigma_Bakelite: { color: 0x4a3a2c, metal: 0, rough: 0.3, from: 0.45, to: 0.9, dirt: 0.3 },

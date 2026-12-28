@@ -47,8 +47,8 @@ export function caseFittings() {
   put('Case_Flap', 'plate', 'Case_Flap_Lock', facing(rect(-19, 68, 19, 98.2, 0.8), plateZ, 0.75, { bevel: 0.2, holes: [circle(7, 48).map(([a, b]) => [3 + a, 84 + b])] }));
   // The board has no hollow of its own, so the depth is drawn on its face: black, with the button over the left half.
   put('Case_Flap', 'rubber', 'Case_Flap_LockWell', facing(circle(7.4, 48).map(([a, b]) => [3 + a, 84 + b]), 8.75, 0.35, { bevel: 0.05, tile: TILE.bakelite }));
-  put('Case_Flap', 'plate', 'Case_Flap_LockButton', facing([...rim(3, 1.905, 4.379), ...rim(-1.5, -1.237, 1.237).slice(1, -1)], 9.05, 0.3, { bevel: 0.1 }));
-  put('Case_Flap', 'steel', 'Case_Flap_Screws', ...[[-15, 72], [15, 72], [-15, 94], [15, 94]].map(([x, y]) => screwAt([x, y, plateZ + 0.7], '+z', 2, 0.35)));
+  put('Case_Flap', 'plate', 'Case_Flap_LockButton', facing([...rim(3, 1.95, 4.333).map((p, i) => (i % 16 ? p : [...p, 0.5])), ...rim(-1.5, -1.19, 1.19)], 9.05, 0.3, { bevel: 0.1 }));
+  put('Case_Flap', 'steel', 'Case_Flap_Screws', ...[[-15, 72], [15, 72]].map(([x, y]) => screwAt([x, y, plateZ + 0.7], '+z', 2, 0.35)));
   // On the edge above, and the two corners inside that go into the straps of the case.
   const steel = [lying(rect(-24, 0.8, 24, 8.2, 0.6), 98.6, 0.6, { bevel: 0.15 })];
   for (const x of [-20, 20]) steel.push(screwAt([x, 99.15, 4.5], '+y', 1.8, 0.35));
@@ -97,6 +97,16 @@ function inLid(put) {
   const lean = times(move(0, HOLDER.y, HOLDER.z - HOLDER.wide * SQRT1_2 - 0.2), turn('x', PI * 0.25), move(0, -1, 0));
   put('Case_Lid', 'olive', 'Case_Lid_LampStrip', placed(lying(rect(-112, 0, 112, HOLDER.wide, 0.8), 0, 1, { bevel: 0.2, tile: TILE.bakelite }), lean));
   put('Case_Lid', 'steel', 'Case_Lid_LampStripScrews', ...[-88, -44, 0, 44, 88].map((x) => placed(screwAt([x, 0, 4], '-y', 1.8, 0.6), lean)));
+
+  // The catch of the lock: a steel hood over the strip, one lamp is behind it, and a plate on the edge of the lid.
+  const slope = [303, 32], reach = [25.5, -25.5], bulge = (t) => 4.5 * Math.sin(PI * Math.min(1, (1 - t) * 1.25)) + 14 * Math.max(0, 0.2 - t) ** 1.5, hood = (t, d) => [slope[0] + reach[0] * t + (d - bulge(t)) * SQRT1_2, slope[1] + reach[1] * t + (d - bulge(t)) * SQRT1_2];
+  const along = Array.from({ length: 13 }, (_, i) => i / 12), [left, right] = [-26.5, 4.5], face = times(move(-11, ...hood(0, -3.15).reverse()), turn('x', PI / 4));
+  put('Case_Lid', 'gun', 'Case_Lid_Catch', acrossX([...along.map((t) => hood(t, 0)), ...along.map((t) => hood(t, 0.9)).reverse()], left, right - left, { bevel: 0.2 }),
+    ...[left, right - 0.9].map((x) => acrossX([...along.map((t) => hood(t, 0.3)), [328.7, 36.8], [302.4, 36.8]], x, 0.9, { bevel: 0.15 })),
+    placed(screwAt([0, -0.1, 19], '-y', 2.1, 0.7), face));
+  put('Case_Lid', 'plate', 'Case_Lid_CatchPlate', lying(rect(-14, 331.2, 14, 339.8, 0.6), -0.3, 0.6, { bevel: 0.15 }), ...[-9.5, 9.5].map((x) => screwAt([x, -0.25, 335.5], '-y', 2, 0.35)),
+    placed(turned([[2.2, 0], [2.2, 1.2, 0.4], [0, 1.3]], { segments: 20, tile: TILE.metal }), times(move(0, -0.25, 335.5), turn('x', PI))));
+  put('Case_Lid', 'rubber', 'Case_Lid_CatchHoles', ...[-2.6, 2.6].map((x) => placed(lying(rect(x - 1.3, 24, x + 1.3, 26.6, 0.3), -0.3, 0.4, { bevel: 0.05, tile: TILE.bakelite }), face)));
 
   // Two round clips hold the filter.
   for (const s of [-1, 1]) {

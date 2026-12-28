@@ -375,7 +375,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
   add('UnderKey', underKey(), places.key.map(({ matrix }) => at('Inside', matrix)), true);
   add('Collar', lampCollar(segments), LAMPS.map(([x, z]) => at('Cover_Inside', move(x, -1.9, z))), true);
   // Beside the 26 lamps of the letters there is one for testing cables, and ten spare ones are in the lid.
-  places.bulb.push(at('Inside', move(-100, 83, 20)));
+  places.bulb.push(at('Inside', move(-98, 83, 20)));
   const holder = times(move(0, HOLDER.y, HOLDER.z - HOLDER.wide * Math.SQRT1_2 - 0.2), turn('x', PI / 4), move(0, -1, HOLDER.wide / 2), turn('x', PI));
   places.bulb.push(...SPARE_LAMPS.map((x) => at('Case_Lid', times(holder, move(x, 0, 0), turn('y', x)))));
   add('Bulb', bulb(bulbs), places.bulb, true);

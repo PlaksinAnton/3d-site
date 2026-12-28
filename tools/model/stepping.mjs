@@ -122,8 +122,8 @@ export function releaseLever() {
   // The handle: a ball on a waist, as on a small door.
   nickel.push(placed(turned([[4.2, 84], [4.2, 86.5, 0.6], [2.2, 88, 1], [2.4, 90, 1], [4.3, 92.5, 2], [4.3, 95, 2], [2.4, 97.4, 1.2], [0, 97.6]], { segments: 32, tile: TILE.metal }), move(x + 1, 0, -112)));
   // The finger over the drum, and two rods the reflector slides on.
-  nickel.push(roundX([[0, 0], [2, 0, 0.3], [2, 17, 0.1], [3, 17, 0.3], [3, 19.4, 0.4], [0, 19.4]], [92.5, -103.5], x + 1, 24));
-  grey.push(acrossX([[-108.5, 82, 2], [-108.5, 96, 3], [-99, 96, 3], [-99, 82, 2]], x, 2));
+  nickel.push(roundX([[0, 0], [1.8, 0, 0.3], [1.8, 18, 0.1], [2.4, 18, 0.3], [2.4, 20.5, 0.4], [0, 20.5]], [97, -96], x + 1, 24));
+  grey.push(acrossX([[-108.5, 82, 2], [-107, 94, 4], [-99, 100, 3], [-92.6, 100, 3], [-92.6, 92, 2], [-98, 82, 2]], x, 2));
   for (const [y, z] of [[84, -58], [44, -52], [42, -100]]) nickel.push(shaftX([y, z], 2.4, -104, -98.8));
   nickel.push(sleeveX([48, -76], 0, 5, -99.9, 0.9));
   return [

@@ -29,6 +29,8 @@ def density(name):
         return 0.55
     if name.startswith(('Key', 'Jack', 'screw', 'Bulb')):
         return 1.8
+    if name.startswith('Rotor_Shield_Sheet'):
+        return 1.6
     return 1.15 if name.startswith(('Rotor', 'Rim')) else 1.0
 
 
