@@ -13,16 +13,17 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const tab = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 await tab.goto(`http://localhost:${server.address().port}/?tier=desktop`);
 await tab.addStyleTag({ content: '#stage { --covered: 0px !important; }' });
+await tab.waitForFunction(() => performance.getEntriesByName('model-ready').length, null, { timeout: 90000, polling: 200 });
+await tab.evaluate(() => window.enigma.finishIntro()); // the full model waits for the end of the intro
 await tab.waitForFunction(() => performance.getEntriesByName('model-full').length, null, { timeout: 90000, polling: 200 });
 const picture = await tab.evaluate(() => new Promise((resolve) => {
   const viewer = window.enigma;
-  viewer.finishIntro();
   viewer.resetView();
   // Listeners run right after drawing, while the canvas still holds the picture.
   let frames = 0;
   viewer.frameListeners.add(() => {
     frames += 1;
-    if (frames === 30) resolve(viewer.renderer.domElement.toDataURL('image/webp', 0.8));
+    if (frames === 10) resolve(viewer.renderer.domElement.toDataURL('image/webp', 0.8));
   });
 }));
 const bytes = Buffer.from(picture.split(',')[1], 'base64');
