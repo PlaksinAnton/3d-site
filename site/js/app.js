@@ -1,5 +1,5 @@
 import { loadCase, loadMachine, loadTable } from './model-loader.js';
-import { best, bestQuality, pickQuality, watchQuality } from './quality.js';
+import { FULL_QUALITY, fullQuality, pickQuality, watchQuality } from './quality.js';
 
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
 const $ = (selector) => document.querySelector(selector);
@@ -70,7 +70,7 @@ function giveUp3D(error) {
 
 async function set3DUp() {
   if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL 2 is not available');
-  const quality = best ? bestQuality() : pickQuality();
+  const quality = FULL_QUALITY ? fullQuality() : pickQuality();
   let watch = null;
 
   // The files start downloading before the 3D code is here.
@@ -99,8 +99,10 @@ async function set3DUp() {
   window.enigma = viewer; // for the console and browser tests
   viewer.setQuality(quality);
   giveRenderer(viewer.renderer);
-  watch = best ? { pause() {} } : watchQuality(viewer, quality);
-  watch.pause(true); // until the first intro is over
+  if (!FULL_QUALITY) {
+    watch = watchQuality(viewer, quality);
+    watch.pause(true); // until the first intro is over
+  }
 
   tableFiles.then((images) => viewer.setTable(images)).catch((error) => console.warn('No table texture:', error));
   caseFile.then((root) => viewer.setCase(root)).then(() => performance.mark('case-ready')).catch((error) => console.warn('No case model:', error));
@@ -192,10 +194,10 @@ function setUpMeasuring(watch) {
     run.disabled = true;
     run.textContent = 'Measuring…';
     if (!await skipToMachine()) return;
-    watch.pause(true); // the quality must not change halfway
+    watch?.pause(true); // the quality must not change halfway
     const { measure } = await import('./perf.js');
     const rows = await measure(viewer);
-    watch.pause(false);
+    watch?.pause(false);
     list.replaceChildren(...rows.map(([name, value]) => {
       const row = document.createElement('div');
       row.append(

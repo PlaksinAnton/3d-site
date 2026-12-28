@@ -3,20 +3,11 @@
 // For checks on a computer: ?tier=mobile, ?density=1
 const asked = new URLSearchParams(location.search);
 
-// The owner judges the best picture first, the same on every device; speed comes after that.
-// Set to false to give each device its own files and lower the quality when frames are slow.
-// ?tier=mobile or ?tier=desktop does the same for one visit.
-const BEST = true;
-export const best = BEST && !asked.has('tier');
-
-export function bestQuality() {
-  return {
-    tier: 'desktop',
-    pixelRatio: Math.min(Number(asked.get('density')) || window.devicePixelRatio || 1, 3),
-    shadows: 'high',
-    effects: true,
-  };
-}
+// Antony, 28 December 2026: first show the best the site can do on every device and judge the model by
+// that. While this is on, phones get the computer files and nothing is lowered. Saving comes back
+// (set to false) only once the look is approved and only if a phone is too slow.
+export const FULL_QUALITY = !asked.has('tier');
+export const fullQuality = () => ({ tier: 'desktop', pixelRatio: Math.min(Number(asked.get('density')) || window.devicePixelRatio || 1, 3), shadows: 'high', effects: true });
 
 export function pickQuality() {
   // A finger as the main pointer means a phone or a tablet, whatever the browser calls itself.
