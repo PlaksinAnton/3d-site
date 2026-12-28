@@ -226,7 +226,9 @@ time { font: var(--title-weight) 32px/1 var(--title); }
   #sidebar li a { min-height: 54px; font-size: 22px; }
   .tools button { min-height: 44px; font-size: 15px; }
   article { padding-top: calc(88px + env(safe-area-inset-top)); }
-  #measure { top: auto; bottom: calc(88px + env(safe-area-inset-bottom)); }
+  /* Between the menu button and the bar. On a low screen the results scroll. */
+  #measure { top: auto; bottom: calc(88px + env(safe-area-inset-bottom)); max-height: calc(100% - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 16px 20px; overflow-y: auto; }
+  #measure dl div { padding: 2px 0; }
 }
 @media (max-width: 1099px) {
   .view, .mechanism { grid-template-columns: minmax(0, 1fr); gap: 24px; }
