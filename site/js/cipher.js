@@ -25,12 +25,16 @@ export function createCipher({ wheels, reflector, rings = [0, 0, 0] }) {
   const mirror = [...REFLECTORS[reflector]].map(index);
 
   return {
-    // Which rotors the next key press moves. The middle one also moves in the press after it was
-    // moved, when its own notch lets the left pawl in: the double step.
-    steps([, middle, right]) {
-      const middleOpen = wrap(middle) === parts[1].carry;
-      const rightOpen = wrap(right) === parts[2].carry;
-      return [middleOpen, middleOpen || rightOpen, true];
+    // Which of the three pawls find a tooth at the next key press. The right one always does, the
+    // others only through the notch of the rotor to their right.
+    teeth([, middle, right]) {
+      return [wrap(middle) === parts[1].carry, wrap(right) === parts[2].carry, true];
+    },
+    // Which rotors that moves. The left pawl also takes the middle rotor along, so this one can
+    // move in two presses in a row: the double step.
+    steps(positions) {
+      const [left, middle] = this.teeth(positions);
+      return [left, left || middle, true];
     },
     // The way of the current with the rotors standing still. `plugs` are pairs such as ['AM', 'FT'].
     lamp(letter, positions, plugs = []) {
