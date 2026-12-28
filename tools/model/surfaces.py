@@ -1,6 +1,6 @@
-"""Draws the seamless materials of the machine: paint, metal, bakelite and wood.
+"""Draws the seamless materials of the machine: paint, metal, satin, bakelite and wood.
 
-    python3 surfaces.py [paint|metal|bakelite|wood ...]
+    python3 surfaces.py [paint|metal|satin|bakelite|wood ...]
 
 Every material is a square that repeats without a visible seam. It gives three pictures in out/tiles/:
   <name>_color   colour, close to white where the model tints it (metal, bakelite)
@@ -15,11 +15,17 @@ from urllib.request import urlretrieve
 import numpy as np
 from PIL import Image, ImageDraw
 
-SIZE = 2048
+SIZE_OF_TILE = 2048
+WOOD_SIZE = 3072  # about what the photograph holds
 OUT = Path(__file__).parent / 'out' / 'tiles'
 OUT.mkdir(parents=True, exist_ok=True)
 
-FY, FX = np.meshgrid(np.fft.fftfreq(SIZE) * SIZE, np.fft.rfftfreq(SIZE) * SIZE, indexing='ij')
+
+
+def set_size(size):
+    global SIZE, FX, FY
+    SIZE = size
+    FY, FX = np.meshgrid(np.fft.fftfreq(SIZE) * SIZE, np.fft.rfftfreq(SIZE) * SIZE, indexing='ij')
 
 
 def noise(rng, low, high, slope=1.0, stretch=1.0):
@@ -95,19 +101,18 @@ def save(name, color, pattern, rough, metal, height, strength):
 
 
 def paint():
-    """Old matt black enamel: fine grain, soft hand marks, hair scratches, dust in the hollows. Tile: 100 mm."""
+    """Black wrinkle finish as on the covers of the real machine: a skin of small folds, worn smooth in places. Tile: 100 mm."""
     rng = np.random.default_rng(3)
     grain = noise(rng, 90, 420, 0.6)
-    peel = noise(rng, 24, 90, 0.5)
-    cloud = noise(rng, 1, 9, 1.2)
-    hands = noise(rng, 2, 30, 1.5, 1.6)
-    fine, deep = strokes(rng, 260, 260, 1), strokes(rng, 26, 330, 2)
-    specks = step(noise(rng, 60, 500, 0.3), 3.1, 3.9)
-    height = grain * 0.5 + peel * 0.7 - deep * 3 - fine * 0.8 + specks * 2.5
-    color = 0.0185 * np.exp(cloud * 0.10 + hands * 0.05 + grain * 0.10)
-    color = color + fine * 0.012 + deep * 0.045 + specks * 0.03
-    tone = np.stack([color * 1.02, color, color * 0.95], -1)
-    rough = 0.50 + hands * 0.028 + cloud * 0.015 + grain * 0.03 + fine * 0.05 - peel * 0.01
+    folds = np.abs(noise(rng, 45, 130, 0.2))  # narrow valleys between round humps
+    folds = np.minimum(folds, 1.4)
+    cloud, hands = noise(rng, 1, 9, 1.2), noise(rng, 2, 30, 1.5, 1.6)
+    fine, deep = strokes(rng, 160, 220, 1), strokes(rng, 16, 300, 2)
+    height = folds * 2.6 + grain * 0.35 - deep * 2.5 - fine * 0.6
+    color = 0.0165 * np.exp(cloud * 0.05 + hands * 0.03 + grain * 0.06) * (0.72 + 0.34 * folds)
+    color = color + fine * 0.006 + deep * 0.030
+    tone = np.stack([color, color, color * 0.985], -1)
+    rough = 0.56 - folds * 0.07 + hands * 0.02 + grain * 0.02 + fine * 0.05
     save('paint', tone, 0.5 + 0.2 * noise(rng, 8, 300, 0.9), np.clip(rough, 0.3, 0.8), 0, height, 0.10)
 
 
@@ -118,13 +123,27 @@ def metal():
     cross = noise(rng, 40, 700, 0.4, 5)
     cloud, patches = noise(rng, 1, 10, 1.3), noise(rng, 4, 80, 1.3)
     fine, deep = strokes(rng, 420, 200, 1), strokes(rng, 30, 160, 2)
-    pits = step(noise(rng, 90, 420, 0.4), 2.7, 3.6)
+    pits = step(noise(rng, 90, 420, 0.4), 3.0, 3.8)
     dull = step(patches + cloud * 0.6, 0.5, 2.4)
-    color = 0.90 * np.exp(cloud * 0.03 + lines * 0.02) * (1 - dull * 0.16) * (1 - pits * 0.55)
+    color = 0.90 * np.exp(cloud * 0.03 + lines * 0.02) * (1 - dull * 0.10) * (1 - pits * 0.4)
     tone = np.stack([color, color * (1 - dull * 0.03), color * (1 - dull * 0.09)], -1)
-    rough = 0.27 + dull * 0.17 + lines * 0.028 + cross * 0.018 + fine * 0.10 + pits * 0.3 + cloud * 0.02
+    rough = 0.27 + dull * 0.09 + lines * 0.034 + cross * 0.018 + fine * 0.10 + pits * 0.3 + cloud * 0.02
     height = lines * 0.35 + cross * 0.2 - fine * 0.7 - deep * 2.2 - pits * 2.5 + patches * 0.4
     save('metal', tone, 0.5 + 0.2 * noise(rng, 6, 200, 0.9), np.clip(rough, 0.14, 0.8), 1, height, 0.075)
+
+
+def satin():
+    """Nickel silver and aluminium turned on a lathe, dulled by handling: fine lines around the axis. Tile: 40 mm."""
+    rng = np.random.default_rng(12)
+    lines = noise(rng, 120, 1000, 0.2, 60)
+    cloud, hands = noise(rng, 1, 7, 1.3), noise(rng, 3, 40, 1.4)
+    fine, deep = strokes(rng, 260, 150, 1), strokes(rng, 20, 120, 2)
+    stain = step(noise(rng, 3, 90, 1.2), 2.0, 3.4)
+    color = 0.93 * np.exp(cloud * 0.025 + hands * 0.02 + lines * 0.018) * (1 - stain * 0.22)
+    tone = np.stack([color, color * (1 - stain * 0.04), color * (1 - stain * 0.12)], -1)
+    rough = 0.40 + hands * 0.018 + lines * 0.03 + stain * 0.12 + fine * 0.05
+    height = lines * 0.5 - fine * 0.6 - deep * 2.0 + hands * 0.2
+    save('satin', tone, 0.5 + 0.2 * noise(rng, 6, 200, 0.9), np.clip(rough, 0.25, 0.7), 0.92, height, 0.06)
 
 
 def bakelite():
@@ -171,7 +190,7 @@ def wood():
     rng = np.random.default_rng(21)
     color = photo(1500, 2500, 2867)
     light = color.mean(-1)
-    fine_grain = light / blur(light, 7) - 1
+    fine_grain = light / blur(light, 7 * SIZE / 2048) - 1
     fiber, cloud = noise(rng, 120, 1000, 0.35, 40), noise(rng, 1, 7, 1.3, 1.5)
     stain = step(noise(rng, 2, 40, 1.5), 1.6, 3.4)
     fine, deep = strokes(rng, 130, 130, 1), strokes(rng, 18, 150, 2)
@@ -186,5 +205,6 @@ def wood():
     save('wood', color, 0.5 + 0.2 * noise(rng, 6, 160, 0.9, 5), np.clip(rough, 0.3, 0.9), 0, height, 0.13)
 
 
-for name in sys.argv[1:] or ('paint', 'metal', 'bakelite', 'wood'):
+for name in sys.argv[1:] or ('paint', 'metal', 'satin', 'bakelite', 'wood'):
+    set_size(WOOD_SIZE if name == 'wood' else SIZE_OF_TILE)
     globals()[name]()

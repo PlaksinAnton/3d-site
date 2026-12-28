@@ -5,7 +5,7 @@ import { fillTriangle, packRows } from './pack.mjs';
 
 const TEXT = { Ink_Black: [0.018, 0.017, 0.016], Paint_White: [0.68, 0.66, 0.58], Film_Letters: [0.62, 0.58, 0.46] };
 export const isText = (part) => part.material in TEXT;
-const SHEET = 2048, PAD = 10, SUPER = 4;
+const SHEET = 4096, PAD = 10, SUPER = 4;
 const LONGEST = 50; // mm; longer lines are cut between letters
 
 // Where the text looks, as [across, up, out] in millimetres. Rotor numbers lie on a cylinder around x.
@@ -39,7 +39,7 @@ export function buildLabels(parts) {
       return { flat, index: part.index, ...bounds(flat) };
     });
     for (const line of cluster(letters)) for (const run of split(line)) {
-      patches.push({ group: pieces[0].group, color: TEXT[pieces[0].material], frame, letters: run, ...boxOf(run) });
+      patches.push({ group: pieces[0].group, color: pieces[0].node.startsWith('Rotor_') ? TEXT.Ink_Black : TEXT[pieces[0].material], frame, letters: run, ...boxOf(run) });
     }
   }
 

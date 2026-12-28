@@ -1,6 +1,6 @@
 // Pictures of the source and of a built file from the same places, side by side.
 //   node compare.mjs mobile|desktop [view,view...] [flat|lit|dark]
-//   node compare.mjs case closed [light]: the closed case next to the closed phone model
+//   node compare.mjs case closed [light]: the closed case next to the closed model
 // Needs Playwright with Chromium. Pictures go to out/: compare-* has both, new-* only the built file.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -89,7 +89,7 @@ async function shoot(file) {
   return pictures;
 }
 
-const [before, after] = await Promise.all([shoot(variant === 'case' ? BUILT('mobile') : SOURCE), shoot(BUILT(variant))]);
+const [before, after] = await Promise.all([shoot(variant === 'case' ? BUILT('desktop') : SOURCE), shoot(BUILT(variant))]);
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
 for (const [i, view] of views.split(',').entries()) {
   const [a, b] = await Promise.all([before[i], after[i]].map((picture) => sharp(picture).removeAlpha().raw().toBuffer()));

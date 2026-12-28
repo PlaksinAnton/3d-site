@@ -23,9 +23,10 @@ const VARIANTS = {
   // detail: how far, in mm, a part taken from the source may move; segments: sides of a round key; bulbs: sides of a lamp
   // the rest are sizes of textures in pixels, and the quality of the small format, 1 to 255
   mobile: { shape: { detail: 0.08, segments: 48, bulbs: 24, fine: 2 }, wood: 2048, tile: 1024, orm: 512, normal: 512, woodNormal: 1024, wear: 2048, wearQuality: 100, label: 2048, quality: 170 },
-  desktop: { shape: { detail: 0.03, segments: 72, bulbs: 36, fine: 3 }, wood: 2048, tile: 2048, orm: 1024, normal: 1024, woodNormal: 1024, wear: 2048, wearQuality: 200, label: 2048, quality: 200 },
+  // The best picture, whatever it weighs. Every device loads this one until the look is approved.
+  desktop: { shape: { detail: 0.01, segments: 128, bulbs: 64, fine: 5, rings: 64 }, wood: 3072, tile: 2048, orm: 1024, normal: 2048, woodNormal: 2048, wear: 4096, wearQuality: 255, label: 4096, quality: 255, fine: true },
 };
-const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', metal: 'Enigma_Metal', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
+const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
 const CLEAR = ['glass', 'bulb', 'filter'];
 const mm = 1000;
 const rank = (key) => (CLEAR.includes(key) ? 2 : key === 'label' ? 1 : 0);
@@ -52,7 +53,7 @@ async function buildModel(name, settings) {
   const tile = async (surface) => (maps[surface] ??= {
     color: texture(`${surface}_color`, await resize(`${TILES}${surface}_color.png`, surface === 'wood' ? settings.wood : settings.tile), { srgb: true, quality: settings.quality }),
     orm: texture(`${surface}_orm`, await resize(`${TILES}${surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
-    normal: texture(`${surface}_normal`, await resize(`${TILES}${surface}_normal.png`, surface === 'wood' ? settings.woodNormal : settings.normal), { srgb: false, quality: 'uastc' }),
+    normal: texture(`${surface}_normal`, await resize(`${TILES}${surface}_normal.png`, surface === 'wood' ? settings.woodNormal : settings.normal), { srgb: false, quality: 'uastc', rdo: 3 }),
   });
   const materials = {};
   // `key` tells apart the plugs of the cables: they fade, so they share no material with the rest.
@@ -70,7 +71,7 @@ async function buildModel(name, settings) {
         .setNormalTexture(texture('cable_normal', await resize(image('Normal'), 256), { srgb: false, quality: 'uastc' })).setMetallicFactor(0);
     } else {
       const { color, orm, normal } = await tile(surface);
-      made.setBaseColorTexture(color).setMetallicRoughnessTexture(orm).setNormalTexture(normal).setMetallicFactor(surface === 'metal' ? 1 : 0);
+      made.setBaseColorTexture(color).setMetallicRoughnessTexture(orm).setNormalTexture(normal).setMetallicFactor(surface === 'metal' || surface === 'satin' ? 1 : 0);
       made.setExtras({ wear: NAMES[surface] });
     }
     made.setOcclusionTexture(wear).getOcclusionTextureInfo().setTexCoord(1);
@@ -84,7 +85,7 @@ async function buildModel(name, settings) {
   await assemble(document, model, labels, material, label);
   fitTiles(document);
   await Promise.all(encoding);
-  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14, quantizeColor: 12, quantizationVolume: 'mesh' }));
+  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: settings.fine ? 16 : 14, quantizeNormal: settings.fine ? 12 : 10, quantizeTexcoord: settings.fine ? 16 : 14, quantizeColor: 12, quantizationVolume: 'mesh' }));
   await save(document, `enigma-${name}.glb`);
 }
 
@@ -122,7 +123,7 @@ function distances(field, size, test) {
 }
 
 function tinted(piece) {
-  const count = piece.shape.position.length / 3, wanted = piece.surface === 'metal' || piece.surface === 'bakelite';
+  const count = piece.shape.position.length / 3, wanted = piece.surface === 'metal' || piece.surface === 'satin' || piece.surface === 'bakelite';
   if (!wanted) return piece.shape;
   const color = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) color.set(piece.tint, i * 3);

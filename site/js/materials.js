@@ -6,7 +6,7 @@ import { addWear, rimGlass, sharpenLetters } from './surface.js';
 // surface that only reflects (docs/3d-notes.md.md, item 11).
 const GLASS = {
   Glass_Window: { color: 0xffffff, opacity: 0.06, roughness: 0.06 },
-  Glass_Bulb: { color: 0xfff1dc, opacity: 0.07, roughness: 0.05 },
+  Glass_Bulb: { color: 0xf4f1ea, opacity: 0.1, roughness: 0.08 },
   Filter_Green: { color: 0x0c3319, opacity: 0.82, roughness: 0.2 },
 };
 
@@ -34,7 +34,11 @@ export function tuneMaterials(root) {
     if (tuned.has(material)) return;
     tuned.add(material);
     for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 16;
-    if (material.name === 'Enigma_Label') sharpenLetters(material);
+    if (material.name === 'Enigma_Label') {
+      material.roughness = 0.9; // dull ink: a shine would wash out the black figures
+      material.envMapIntensity = 0.4;
+      sharpenLetters(material);
+    }
     else addWear(material);
   });
 }

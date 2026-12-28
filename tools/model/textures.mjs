@@ -22,9 +22,9 @@ export async function resize(image, size) {
 
 // quality: 1..255 for the small ETC1S format, or 'uastc' for the precise one.
 // Encoding is slow, so finished textures stay in out/ under a name made from their content.
-export async function toKtx2({ data, size, channels = 3 }, { srgb, quality }) {
+export async function toKtx2({ data, size, channels = 3 }, { srgb, quality, rdo = 3 }) {
   const encoding = quality === 'uastc'
-    ? ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', '3', '--zstd', '19']
+    ? ['--encode', 'uastc', '--uastc-quality', '2', '--uastc-rdo', '--uastc-rdo-l', String(rdo), '--zstd', '19']
     : ['--encode', 'basis-lz', '--clevel', '3', '--qlevel', String(quality)];
   const args = ['create', '--format', `R8G8B8${channels === 4 ? 'A8' : ''}_${srgb ? 'SRGB' : 'UNORM'}`,
     '--assign-tf', srgb ? 'srgb' : 'linear', '--generate-mipmap', ...encoding];
