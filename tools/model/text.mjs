@@ -44,7 +44,7 @@ export function letters(text, { font = 'barlow', size, at: [x, y] = [0, 0], alig
     for (const one of lines) contours.push(one.map(([a, b]) => {
       const u = pen + a * scale, v = -b * scale;
       if (!arc) return [x + u, y + v];
-      const [radius, angle] = arc, turn = angle - middle / radius, s = u - middle, r = radius + v; // each letter stays straight
+      const [radius, angle] = arc, turn = angle - middle / radius, s = u - middle, r = radius + v; // each letter stays straight; below the middle with a radius under 0
       return [x + r * Math.cos(turn) + s * Math.sin(turn), y + r * Math.sin(turn) - s * Math.cos(turn)];
     }));
     pen += wide + (c === ' ' ? extra : 0);

@@ -5,12 +5,12 @@
 // that limits a step.
 // All values in mm, in the axes of the machine: x to the right, y up, z towards the viewer.
 import { AXIS, FRAME_TOP, LOW, PIVOT, TIP } from '../../site/js/stroke.js';
-import { DOWN, TILE, acrossX, lying, post, random, rect, roundX, screwAt, shaftX, sleeveX, spring, turned } from './kit.mjs';
+import { DOWN, ROTOR_X, SIDES, TILE, acrossX, lying, post, random, rect, roundX, screwAt, shaftX, sleeveX, spring, turned } from './kit.mjs';
 import { merge, move, placed, times } from './shapes.mjs';
 
 const { PI, cos, sin } = Math;
-const FLOOR = 13, ROTORS = { Left: -52, Middle: -14, Right: 24 };
-const LEFT = -102.5, RIGHT = 64.5; // inner faces of the side plates
+const FLOOR = 13, ROTORS = ROTOR_X;
+const [LEFT, RIGHT] = SIDES;
 const MIDDLE = [61, -137], TOP = [81, -138]; // the shafts as y, z
 
 // The edge of a thumbwheel; `a` counts from the bottom of a hollow.
@@ -56,7 +56,7 @@ export function stepping() {
   steel.push(shaftX(MIDDLE, 2.6, LEFT, RIGHT), shaftX(TOP, 2.6, LEFT, RIGHT));
 
   // The low shaft with its collars and springs.
-  const shaft = [placed(shaftX([0, 0], 2.6, -100, 63.5), move(0, 0, 0))], coils = [];
+  const shaft = [placed(shaftX([0, 0], 2.6, -100, RIGHT - 1), move(0, 0, 0))], coils = [];
   for (const [name, rotor] of Object.entries(ROTORS)) {
     const x = rotor + 10.5, narrow = name === 'Right';
     // The pawl. Its chisel stands just off the ratchet, as with no key pressed: the tail rests on a round foot.
@@ -67,7 +67,7 @@ export function stepping() {
       [-133.6, 36, 3], [-133.4, 43, 3], [-125.5, 62 + top, 6], [-124, 73.5 + top, 1.2], [-118.3, 73.8 + top, 1], tip, [tip[0] - 1.6, 64.8 + top, 0.5], [-118.4, 63.2 + top, 2],
       [-124.4, 43, 6], [-123.8, 34.5, 5], [-109, 21.8, 2.6], [-113.6, 19.9, 0.8], [-129, 32.2, 3],
     ]), 10.5, 2.5);
-    const head = acrossX(local(LOW, [[-124, 73.3 + top, 1], [-118.3, 73.6 + top, 0.8], tip, [tip[0] - 1.6, 64.8 + top, 0.4], [-123.4, 66.5 + top, 1]]), 10.4, narrow ? 2.8 : 5.9);
+    const head = acrossX(local(LOW, [[-124, 73.3 + top, 1], [-118.3, 73.6 + top, 0.8], tip, [tip[0] - 1.6, 64.8 + top, 0.4], [-123.4, 66.5 + top, 1]]), 10.4, narrow ? 2.8 : 5.3);
     put(`Pawl_${name}`, 'steel', `Pawl_${name}`, lever, head, sleeveX([0, 0], 2.6, 4.9, 6.3, 4.2), sleeveX([0, 0], 2.6, 4.9, 13, 5));
     shaft.push(sleeveX([0, 0], 2.6, 5.6, x + 16.5, 3.6));
     coils.push(placed(spring(x + 7.5, x + 16.5, 3.9, 8), move(0, 0, 0)));
@@ -76,9 +76,9 @@ export function stepping() {
     steel.push(placed(turned([[5.6, 0], [6.1, 0, 0.2], [6.1, 1.6, 0.2], [5.6, 1.6]], { segments: 32, tile: TILE.metal }), move(x + 1.25, FLOOR + 3.2, -113)));
 
     // The lever on the middle shaft and the roller it presses into a hollow of the thumbwheel.
-    const [y, z] = wheelAt, bar = 2.4;
+    const [y, z] = wheelAt, bar = 3.2;
     const arm = [[-141.4, 58, 3], [-141, 64.5, 3], [z - 4.5, y + 3.4, 3], [z + 1.8, y + 3.2, 2.4], [z + 1.8, y - 3, 2.4], [-132, 62, 4], [-132.6, 57, 3]];
-    put(`Detent_${name}`, 'steel', `Detent_${name}`, acrossX(local(MIDDLE, arm), bar, 1.8), sleeveX([0, 0], 2.6, 4.6, bar + 1.8, 14), sleeveX([0, 0], 2.6, 4.6, bar - 8, 8),
+    put(`Detent_${name}`, 'steel', `Detent_${name}`, acrossX(local(MIDDLE, arm), bar, 1.8), sleeveX([0, 0], 2.6, 4.6, bar + 1.8, 6), sleeveX([0, 0], 2.6, 4.6, bar - 8, 8),
       roundX([[0, 0], [2, 0, 0.3], [2, 0.8, 0.2], [1.1, 0.8], [1.1, 7.6, 0.2], [0, 7.6]], [y - MIDDLE[0], z - MIDDLE[1]], bar - 0.8, 16));
     put(`Roller_${name}`, 'fibre', `Roller_${name}`, roundX([[1.1, 0], [ROLLER, 0, 0.4], [ROLLER, 4.4, 0.4], [1.1, 4.4]], [0, 0], 5.4, 32));
     dark.push(placed(spring(rotor - 13.5, rotor - 5.6, 3.7, 6), move(0, ...MIDDLE)));
@@ -98,7 +98,7 @@ export function stepping() {
   const beam = (x0, z0, x1, z1) => placed(lying(rect(x0, z0 - PIVOT[1], x1, z1 - PIVOT[1], 1), 25.5 - PIVOT[0], FRAME_TOP - 25.5, { tile: TILE.bakelite, bevel: 0.6 }), move(0, 0, 0));
   for (const z of [62, 76, 96, 116]) cast.push(beam(-104, z, 104, z + 4));
   for (const x of [-104, -62, -21, 20, 59, 100]) cast.push(beam(x, 63, x + 4, 119));
-  for (const x of [-99.6, 60.6]) {
+  for (const x of [-99.6, RIGHT - 3.9]) {
     arms.push(acrossX(local(PIVOT, [[-133.5, 35, 4], [-133.5, 42, 4], [-124.5, 42, 4], [-122, 30, 6], [-116, 19, 6], [-38, 19, 8], [-24, 23, 8], [24, 22.5, 12], [58, 27, 2], [58, 31.4, 1], [66, 31.4, 1], [66, 21.6, 3], [24, 17.2, 14], [-4, 14.4, 12], [-119, 14.4, 5]]), x, 2.4));
     const inner = x < 0 ? x + 2.4 : x - 7;
     grey.push(acrossX([[-16, FLOOR, 0], [-16, 21, 3], [-4, 21, 3], [-4, FLOOR, 0]], inner, 7)); // the block on the floor
@@ -124,8 +124,8 @@ export function releaseLever() {
   // The finger over the drum, and two rods the reflector slides on.
   nickel.push(roundX([[0, 0], [1.8, 0, 0.3], [1.8, 18, 0.1], [2.4, 18, 0.3], [2.4, 20.5, 0.4], [0, 20.5]], [97, -96], x + 1, 24));
   grey.push(acrossX([[-108.5, 82, 2], [-107, 94, 4], [-99, 100, 3], [-92.6, 100, 3], [-92.6, 92, 2], [-98, 82, 2]], x, 2));
-  for (const [y, z] of [[84, -58], [44, -52], [42, -100]]) nickel.push(shaftX([y, z], 2.4, -104, -98.8));
-  nickel.push(sleeveX([48, -76], 0, 5, -99.9, 0.9));
+  for (const [y, z] of [[84, -58], [44, -52], [42, -100]]) nickel.push(shaftX([y, z], 2.4, -104, -90.8));
+  nickel.push(sleeveX([48, -76], 0, 5, -99.9, 9.1));
   return [
     { group: 'Release_Lever', look: 'steel', name: 'In_Lever_plate', shape: placed(merge(grey), move(0, -48, 76)) },
     { group: 'Release_Lever', look: 'nickel', name: 'In_Lever_knob', shape: placed(merge(nickel), move(0, -48, 76)) },

@@ -26,7 +26,7 @@ const FRAMES = {
   // The drum on the left; its axis lies at y 63, z -75. Lines run round it, as on the rotors.
   Drum: {
     radius: 37.5,
-    from([u, v, n]) { const a = 0.62 + u / this.radius; return [v - 87, 63 + n * Math.cos(a), -75 + n * Math.sin(a)]; },
+    from([u, v, n]) { const a = 0.62 + u / this.radius; return [v - 79.6, 63 + n * Math.cos(a), -75 + n * Math.sin(a)]; },
   },
   // The bare drum of a rotor between its ring and its wheel, and its right face.
   RotorDrum: { radius: 33.5, from([u, v, n]) { const a = u / this.radius; return [v, n * Math.cos(a), n * Math.sin(a)]; } },
@@ -44,9 +44,9 @@ function newLines() {
   const rows = [['QWERTZUIO', 83.2, 24], ['ASDFGHJK', 57.2, 24], ['PYXCVBNML', 31.2, 24]];
   for (const [row, y, step] of rows) [...row].forEach((c, i) => put('Body', 'front', WHITE, 141.56, c, { size: 4.6, at: [(i - (row.length - 1) / 2) * step, y] }, 0.6));
   // Switch.
-  const dial = (text, angle, size = 2.5) => put('Cover', 'up', INK, 3.33, text, { font: 'narrow', size, at: [DIAL[0], -DIAL[1]], arc: [20.2, angle], spacing: 0.03 });
+  const dial = (text, angle, size = 2.75) => put('Cover', 'up', INK, 3.33, text, { font: 'narrow', size, at: [DIAL[0], -DIAL[1]], arc: [22.8, angle], spacing: 0.03 });
   dial('hell Batterie dkl.', 1.98); dial('aus', 0.98); dial('Sammler 4V.', 0.2);
-  for (const angle of [2.45, 1.57, 0.8, -0.05]) put('Cover', 'up', INK, 3.33, 'I', { font: 'narrow', size: 2.2, at: [DIAL[0], -DIAL[1]], arc: [16.9, angle] });
+  for (const angle of [2.45, 1.57, 0.8, -0.05]) put('Cover', 'up', INK, 3.33, 'I', { font: 'narrow', size: 2.2, at: [DIAL[0], -DIAL[1]], arc: [19.1, angle] });
   // Inside.
   put('Cover_Inside', 'down', RED, 0.73, 'Nur Glühlampen mit 12 mm', { font: 'narrow', size: 5, at: [39, 25.6] }, 0.35);
   put('Cover_Inside', 'down', RED, 0.73, 'Durchmesser verwenden.', { font: 'narrow', size: 5, at: [39, 17.2] }, 0.35);
@@ -58,10 +58,10 @@ function newLines() {
   // Each rotor bears its number: as dots on the drum, and on its face with the number of the machine.
   ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].forEach((rotor, i) => {
     for (let k = 0; k <= i; k++) {
-      const dot = Array.from({ length: 24 }, (_, j) => [-6 + (k - i / 2) * 2.4 + 0.6 * Math.cos((j * Math.PI) / 12), 2.2 + 0.6 * Math.sin((j * Math.PI) / 12)]);
+      const dot = Array.from({ length: 24 }, (_, j) => [-6 + (k - i / 2) * 2.2 + 0.7 * Math.cos((j * Math.PI) / 12), 3 + (k - i / 2) * 1.6 + 0.7 * Math.sin((j * Math.PI) / 12)]);
       lines.push({ group: `${rotor}:marks`, frame: FRAMES.RotorDrum, engraved: true, color: INK, n: 33.54, fine: 1, contours: [dot], min: [0, 1].map((c) => Math.min(...dot.map((p) => p[c]))), max: [0, 1].map((c) => Math.max(...dot.map((p) => p[c]))) });
     }
-    for (const [text, size, y] of [['I'.repeat(i + 1), 3.6, 11.4], ['A13852', 2, -12]]) lines.push({ group: `${rotor}:marks`, frame: FRAMES.RotorFace, engraved: true, color: WHITE, n: 16.04, fine: 0.5, ...set(text, { size, at: [0, y] }) });
+    for (const [text, options] of [['I'.repeat(i + 1), { size: 3.6, at: [0, 10.4] }], ['A13852', { size: 2, arc: [-13, Math.PI / 2] }]]) lines.push({ group: `${rotor}:marks`, frame: FRAMES.RotorFace, engraved: true, color: WHITE, n: 13.44, fine: 0.5, ...set(text, options) });
   });
   // The instructions in the lid.
   const memo = (text, options, fine = 0.5) => put('Case_Lid', 'down', INK, -35.77, text, options, fine);
