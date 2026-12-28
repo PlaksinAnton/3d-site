@@ -2,7 +2,7 @@
 // everything is made of. Gives a list of shapes; a shape that repeats is listed once with all its places.
 import { BODY, bounds, readSource } from './source.mjs';
 import { isText } from './labels.mjs';
-import { DOWN, FRONT, TILE, TINT, fineness, lookOf, random, screw, setDetail, setSteps, turned } from './kit.mjs';
+import { NUMBERS_AT, ROTOR_X, SIDES, WHEEL_AT, DOWN, FRONT, TILE, TINT, fineness, lookOf, random, screw, setDetail, setSteps, turned } from './kit.mjs';
 import { drape } from './drape.mjs';
 import { soften } from './lines.mjs';
 import { RATCHET, RIM, VALLEY_AT } from '../../site/js/stroke.js';
@@ -16,10 +16,6 @@ import { IDENTITY, circle, lathe, merge, move, placed, plate, scale, times, tube
 
 const { PI, cos, sin, hypot, round, abs } = Math;
 const mm = 1000;
-
-// Where the ring of numbers and the thumbwheel sit on a rotor, in mm from its middle. The source has them the other
-// way round, with the wheel at -10 and the numbers at 2.5.
-const NUMBERS_AT = -7.6, WHEEL_AT = 7.6;
 
 // ---------- New shapes ----------
 
@@ -66,33 +62,33 @@ function rotor() {
     const a = (i / count) * 2 * PI, r = wheelRadius(a - ROLLER_AT);
     wheel.push([r * cos(a), -r * sin(a)]);
   }
-  polished.push(lay(plate(wheel, 5.2, { bevel: 0.45, tile: TILE.metal, steps: 2, smooth: true }), WHEEL_AT - 2.6));
+  polished.push(lay(plate(wheel, 3.2, { bevel: 0.45, tile: TILE.metal, steps: 2, smooth: true }), WHEEL_AT - 1.6));
   // Ratchet: 26 slanted teeth.
   const teeth = [];
   for (let i = 0; i < 26; i++) {
     const p = ([b, r], e) => { const a = VALLEY_AT + (i * 2 * PI) / 26 + b; return [-r * cos(a), r * sin(a), e]; };
     teeth.push(p(RATCHET.edge[0], 0.35), p(RATCHET.edge[1], 0), p(RATCHET.edge[2], 0.4));
   }
-  dark.push(lay(plate(teeth.map(([x, z, e]) => [x, z, e]), 3, { bevel: 0.18, tile: TILE.bakelite, steps: 1 }), 10.2));
+  dark.push(lay(plate(teeth.map(([x, z, e]) => [x, z, e]), 3, { bevel: 0.18, tile: TILE.bakelite, steps: 1 }), 10.1));
   // Bodies of resin, and the ring with the numbers: nickel silver with black figures.
-  dark.push(lay(turned([[9, -16], [31.6, -16, 0.4], [32.0, -15.4, 0.3], [33.2, -15.4, 0.3], [34, -14.8, 0.6], [34, -13.8]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' })));
-  dark.push(lay(turned([[33, 13.1], [33, 15.5, 0.6], [32.2, 16, 0.4], [28.9, 16, 0.2], [28.7, 15.6, 0.2], [23.2, 15.6, 0.2], [23, 16, 0.2], [9, 16]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' })));
-  silver.push(lay(turned([[33.5, -14.4], [36.8, -14.4, 0.2], [37.3, -13.6, 0.2], [37.9, -13.4, 0.25], [37.9, -1.9, 0.25], [37.3, -1.7, 0.2], [37.0, -1.2]], { segments: round(128 * fineness()), tile: TILE.metal })));
-  metal.push(lay(turned([[37, -1.85], [37.75, -1.6, 0.2], [37.75, -0.8, 0.2], [33, -0.7]], { segments: round(128 * fineness()), tile: TILE.metal })));
+  dark.push(lay(turned([[9, -13.4], [31.6, -13.4, 0.4], [32.0, -12.8, 0.3], [33.2, -12.8, 0.3], [34, -12.2, 0.4], [34, -11.4]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' })));
+  dark.push(lay(turned([[33, 12.9], [32.8, 13.2, 0.2], [32.2, 13.4, 0.2], [28.9, 13.4, 0.2], [28.7, 13, 0.2], [23.2, 13, 0.2], [23, 13.4, 0.2], [9, 13.4]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' })));
+  silver.push(lay(turned([[33.5, -12.2], [36.8, -12.2, 0.2], [37.3, -11.6, 0.2], [37.9, -11.4, 0.25], [37.9, -2, 0.25], [37.3, -1.8, 0.2], [37.0, -1.3]], { segments: round(128 * fineness()), tile: TILE.metal })));
+  metal.push(lay(turned([[37, -1.95], [37.75, -1.7, 0.2], [37.75, -0.9, 0.2], [33, -0.8]], { segments: round(128 * fineness()), tile: TILE.metal })));
   // The drum between the ring and the wheel is bare metal, held by small screws.
-  silver.push(lay(turned([[33.5, -0.8], [33.5, 5.1]], { segments: round(128 * fineness()), tile: TILE.metal })));
-  for (const a of [1.35, 2.6, 4.0, 5.3]) metal.push(placed(screw(1.25, 0.45), times(turn('x', a), move(2.3, 33.45, 0), turn('y', a * 9))));
+  silver.push(lay(turned([[33.5, -0.9], [33.5, 7]], { segments: round(128 * fineness()), tile: TILE.metal })));
+  for (const a of [1.35, 2.6, 4.0, 5.3]) metal.push(placed(screw(1.25, 0.45), times(turn('x', a), move(4.4, 33.45, 0), turn('y', a * 9))));
   // Brass bush through the middle.
-  const brass = [lay(turned([[3.4, -18.4], [8.4, -18.4, 0.3], [9, -17.8, 0.3], [9, -16]], { segments: 48, tile: TILE.metal })), lay(turned([[9, 16], [9, 17.8, 0.3], [8.4, 18.4, 0.3], [3.4, 18.4, 0.2], [3.4, 14]], { segments: 48, tile: TILE.metal }))];
+  const brass = [lay(turned([[3.4, -13.95], [8.6, -13.95, 0.2], [9, -13.7, 0.2], [9, -13.3]], { segments: 48, tile: TILE.metal })), lay(turned([[9, 13.3], [9, 13.7, 0.2], [8.6, 13.95, 0.2], [3.4, 13.95, 0.2], [3.4, 11]], { segments: 48, tile: TILE.metal }))];
   // 26 spring pins on the right side, 26 flat contacts on the left.
-  const pin = turned([[1.9, 0], [1.9, 0.25, 0.1], [1.3, 0.25], [1.3, 1.3, 0.55], [0.55, 1.95, 0.6], [0, 2.0]], { segments: 14, tile: TILE.metal, steps: 2 });
+  const pin = turned([[1.9, 0], [1.9, 0.2, 0.1], [1.3, 0.2], [1.3, 0.65, 0.3], [0.6, 0.9, 0.3], [0, 0.93]], { segments: 14, tile: TILE.metal, steps: 2 });
   const contact = turned([[2.1, 0], [2.1, 0.5, 0.2], [0.8, 0.6, 0.3], [0, 0.45]], { segments: 14, tile: TILE.metal, steps: 1 });
   for (let i = 0; i < 26; i++) {
     const a = (i * 2 * PI) / 26 + 0.12, y = 26 * cos(a), z = 26 * sin(a);
-    brass.push(placed(pin, times(move(15.6, y, z), DOWN, turn('y', i))), placed(contact, times(move(-16, y, z), turn('z', PI / 2), turn('y', i))));
+    brass.push(placed(pin, times(move(13, y, z), DOWN, turn('y', i))), placed(contact, times(move(-13.4, y, z), turn('z', PI / 2), turn('y', i))));
   }
-  const small = screw(2.2, 0.7);
-  for (const a of [0.9, 3.0, 5.1]) metal.push(placed(small, times(move(16, 16 * cos(a), 16 * sin(a)), DOWN, turn('y', a * 7))), placed(small, times(move(-16, 16 * cos(a), 16 * sin(a)), turn('z', PI / 2), turn('y', a * 5))));
+  const small = screw(2.2, 0.4);
+  for (const a of [0.9, 3.0, 5.1]) metal.push(placed(small, times(move(13.4, 16 * cos(a), 16 * sin(a)), DOWN, turn('y', a * 7))), placed(small, times(move(-13.4, 16 * cos(a), 16 * sin(a)), turn('z', PI / 2), turn('y', a * 5))));
   // Setting of the ring: a flat steel spring in a recess of the resin, with a red triangle that points at the number.
   const b = (36 * PI) / 180, seat = times(turn('x', b), move(-12.7, 33.52, 0));
   metal.push(placed(plate([[12.25, 2.1], [12.25, -2.1], [14.6, -2.1, 0.9], [15.35, -1.0, 0.7], [15.35, 1.0, 0.7], [14.6, 2.1, 0.9]].map(([x, z, r]) => [x, z, r]), 0.5, { bevel: 0.15, tile: TILE.metal, bottom: false }), seat));
@@ -109,21 +105,21 @@ function rim() {
   const out = [];
   for (let i = 0; i <= 200; i++) { const a = ((2 * PI - 0.24) * i) / 200; out.push([-RIM * cos(a), RIM * sin(a)]); }
   out.push([-34.6, -0.5, 0.3]); // steep on one side, slanted on the other
-  return [{ ...lookOf('silver'), shape: placed(plate(out.toReversed(), 1.5, { bevel: 0.2, tile: TILE.metal, steps: 1, holes: [circle(33.6, 96)] }), times(move(-15.95, 0, 0), DOWN)) }];
+  return [{ ...lookOf('silver'), shape: placed(plate(out.toReversed(), 1.2, { bevel: 0.2, tile: TILE.metal, steps: 1, holes: [circle(33.6, 96)] }), times(move(-13.5, 0, 0), DOWN)) }];
 }
 
-const spindle = () => [{ ...lookOf('steel'), shape: placed(turned([[0, -104], [3.2, -104, 0.3], [3.2, 68, 0.3], [0, 68]], { segments: 32, tile: TILE.metal }), DOWN) }];
+const spindle = () => [{ ...lookOf('steel'), shape: placed(turned([[0, -104], [3.2, -104, 0.3], [3.2, 43, 0.3], [0, 43]], { segments: 32, tile: TILE.metal }), DOWN) }];
 
 function reflector() {
   const pins = [], metal = [];
-  const pin = turned([[2.0, 0], [2.0, 0.3, 0.1], [1.25, 0.3], [1.25, 2.0, 0.5], [0, 2.55]], { segments: 14, tile: TILE.metal, steps: 1 });
-  for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; pins.push(placed(pin, times(move(-70.6, 26 * cos(a), 26 * sin(a)), DOWN))); }
+  const pin = turned([[2.0, 0], [2.0, 0.2, 0.1], [1.25, 0.2], [1.25, 0.45, 0.2], [0, 0.55]], { segments: 14, tile: TILE.metal, steps: 1 });
+  for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; pins.push(placed(pin, times(move(-65, 26 * cos(a), 26 * sin(a)), DOWN))); }
   // Three screws hold the drum, three more the face with the pins.
-  for (const a of [-0.5, 1.45, 3.5]) metal.push(placed(screw(2.3, 0.6), times(turn('x', a), move(-88.5, 37.45, 0), turn('y', a * 5))));
-  for (const a of [0.9, 3.0, 5.1]) metal.push(placed(screw(2.2, 0.6), times(move(-70.6, 15 * cos(a), 15 * sin(a)), DOWN, turn('y', a * 7))));
+  for (const a of [-0.15, 1.45, 3.5]) metal.push(placed(screw(2.3, 0.6), times(turn('x', a), move(-83, 37.45, 0), turn('y', a * 5))));
+  for (const a of [0.9, 3.0, 5.1]) metal.push(placed(screw(2.2, 0.4), times(move(-65, 15 * cos(a), 15 * sin(a)), DOWN, turn('y', a * 7))));
   return [
-    { ...lookOf('silver'), shape: placed(turned([[3.3, -99], [36.7, -99, 0.4], [37.5, -98.2, 0.6], [37.5, -73.4, 0.4], [36.6, -73]], { segments: round(128 * fineness()), tile: TILE.metal, grain: 'flat' }), DOWN) },
-    { ...lookOf('black'), shape: placed(turned([[36.6, -73.4], [36.6, -71.4, 0.6], [35.8, -70.6, 0.4], [3.3, -70.6]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' }), DOWN) },
+    { ...lookOf('silver'), shape: placed(turned([[3.3, -91], [36.7, -91, 0.4], [37.5, -90.2, 0.6], [37.5, -67.8, 0.4], [36.6, -67.4]], { segments: round(128 * fineness()), tile: TILE.metal, grain: 'flat' }), DOWN) },
+    { ...lookOf('black'), shape: placed(turned([[36.6, -67.8], [36.6, -65.7, 0.5], [35.8, -65, 0.4], [3.3, -65]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' }), DOWN) },
     { ...lookOf('brass'), shape: merge(pins) },
     { ...lookOf('steel'), shape: merge(metal) },
   ];
@@ -133,11 +129,11 @@ function reflector() {
 function entryDisc() {
   const contacts = [], metal = [];
   const contact = turned([[2.1, 0], [2.1, 0.6, 0.2], [0.8, 0.7, 0.3], [0, 0.55]], { segments: 14, tile: TILE.metal, steps: 1 });
-  for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; contacts.push(placed(contact, times(move(45, 26 * cos(a), 26 * sin(a)), turn('z', PI / 2)))); }
-  for (const a of [0.9, 3.0, 5.1]) metal.push(placed(screw(2.4, 0.6), times(move(45, 14 * cos(a), 14 * sin(a)), turn('z', PI / 2), turn('y', a * 7))));
-  contacts.push(placed(turned([[3.3, 0], [3.3, 2, 0.2], [6.5, 2, 0.4], [6.5, 0]].toReversed(), { segments: 32, tile: TILE.metal }), times(move(45, 0, 0), turn('z', PI / 2))));
+  for (let i = 0; i < 26; i++) { const a = (i * 2 * PI) / 26 + 0.12; contacts.push(placed(contact, times(move(20.4, 26 * cos(a), 26 * sin(a)), turn('z', PI / 2)))); }
+  for (const a of [0.9, 3.0, 5.1]) metal.push(placed(screw(2.4, 0.6), times(move(20.4, 14 * cos(a), 14 * sin(a)), turn('z', PI / 2), turn('y', a * 7))));
+  contacts.push(placed(turned([[3.3, 0], [3.3, 0.5, 0.2], [6.5, 0.5, 0.2], [6.5, 0]].toReversed(), { segments: 32, tile: TILE.metal }), times(move(20.4, 0, 0), turn('z', PI / 2))));
   return [
-    { ...lookOf('black'), shape: placed(turned([[3.3, 45], [35, 45, 0.4], [36, 46, 0.8], [36, 64.2, 0.6], [3.3, 64.2]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' }), DOWN) },
+    { ...lookOf('black'), shape: placed(turned([[3.3, 20.4], [35, 20.4, 0.4], [36, 21.4, 0.8], [36, 39.6, 0.6], [3.3, 39.6]], { segments: round(96 * fineness()), tile: TILE.bakelite, grain: 'flat' }), DOWN) },
     { ...lookOf('brass'), shape: merge(contacts) },
     { ...lookOf('steel'), shape: merge(metal) },
   ];
@@ -167,6 +163,12 @@ const STAYS = {
 };
 const DROPPED = /^(Cover|Bolt_.|Letter_Film|Power_.*|Keyboard_Plate)$/;
 
+// The battery box of the source runs from 72 to 124 mm; on photographs it begins right beside the wall of the rotors.
+function wider(part) {
+  const to = (x) => 47 + (x - 72) * 1.48, middle = middleOf(part)[0], small = sizeOf(part)[0] < 13;
+  return { ...part, position: part.position.map((v, i) => (i % 3 ? v : (small ? v * mm + to(middle) - middle : to(v * mm)) / mm)) };
+}
+
 // Changes the source where the real case is built in another way: the hinges of the front and of the lid, no feet,
 // the numbers of a rotor to the left of its thumbwheel and counting away from the viewer, keys on three steps.
 export function refit(source) {
@@ -182,7 +184,10 @@ export function refit(source) {
     const { min } = bounds(part.position);
     return !STAYS[part.node] || STAYS[part.node](part, sizeOf(part), min.map((v) => v * mm));
   }).map((part) => {
-    if (/^(Chassis|Battery_.*)$/.test(part.node) || (part.node === 'Plugboard' && sizeOf(part)[2] > 7)) return { ...part, group: 'Inside' };
+    // The right wall comes closer with the rotors, and the battery box fills the place behind the switch.
+    if (part.node === 'Chassis' && sizeOf(part)[2] < 70 && middleOf(part)[0] > 0) return { ...shifted(part, [SIDES[1] - 64, 0, 0]), group: 'Inside' };
+    if (part.node.startsWith('Battery_')) return { ...wider(part), group: 'Inside' };
+    if (part.node === 'Chassis' || (part.node === 'Plugboard' && sizeOf(part)[2] > 7)) return { ...part, group: 'Inside' };
     if (/^Rotor_/.test(part.group) && isText(part)) return backwards(shifted(part, [NUMBERS_AT - 2.5, 0, 0]));
     if (part.group === 'Case_Lid') return shifted(part, lidShift.map((v, k) => v * mm + (part.material === 'Filter_Green' ? [0, 0, 183][k] : 0)));
     if (/^Key_/.test(part.node)) { const z = middleOf(part)[2]; return shifted(part, [0, ROW_LIFT.find(([row]) => Math.abs(row - z) < 9)[1], 0]); }
@@ -198,6 +203,7 @@ export function refit(source) {
     }
     return { ...part, position };
   });
+  for (const [side, x] of Object.entries(ROTOR_X)) source.groups[`Rotor_${side}`].translation[0] = x / mm;
   source.groups.Rim = { translation: [2, 0, 0], rotation: [0, 0, 0, 1] }; // baked by itself
   source.rootTranslation = [source.rootTranslation[0], 0, source.rootTranslation[2]];
   return source;

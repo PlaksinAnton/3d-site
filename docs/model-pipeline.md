@@ -10,8 +10,8 @@ Measured on the files with `node check.mjs desktop mobile`, unless marked otherw
 
 | | Source | Phone | Computer | Closed case |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 5.83 MB | 23.00 MB, 23.94 with levels | 0.23 MB |
-| Triangles drawn | 613,190 | 362,412 | 1,527,141 | 31,968 |
+| File | 13.26 MB | 5.83 MB | 23.08 MB, 23.99 with levels | 0.23 MB |
+| Triangles drawn | 613,190 | 362,412 | 1,527,833 | 31,968 |
 | Draw commands, model only | 222 | 57 | 102 | 4 |
 | Textures | 12 | 17 | 24 | 3 |
 | Memory for textures (calculated) | about 820 MB | 14 MB | 70 MB | 4 MB |
@@ -53,7 +53,8 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 - **Round things are drawn once and copied (technique 4).** So a key can have 48 sides on phones and 128 on computers, and the file barely grows.
 - **The red cylinders of the rotors are gone.** They cut into the ratchet. In their place is a flat spring with a red triangle that points at the number.
 - **Looks checked against photographs of a real Enigma I** ([Crypto Museum](https://www.cryptomuseum.com/crypto/enigma/i/)): number rings of nickel silver with black figures, aluminium thumbwheels, black ratchets, a metal reflector with a red B, engraved and filled with paint, plain lamp windows without bright rims, flat white bulbs on a red-brown board, wrinkle paint. The photographs were only looked at; nothing of them is in the files.
-- **Rotors in the order of the real machine:** number ring, bare drum with the red triangle, thumbwheel, ratchet. The source has the ring on the right. The cover is redrawn to match: windows 7.6 mm left of the middle of each rotor, slots 7.6 mm right of it. The axes of the rotors have not moved.
+- **Rotors in the order of the real machine:** number ring, bare drum with the red triangle, thumbwheel, ratchet. The source has the ring on the right. The cover is redrawn to match: windows 6.75 mm left of the middle of each rotor, slots 8.4 mm right of it.
+- **The rotors stand 28 mm apart**, measured on photographs from above; the source had 38 mm and wide gaps. All widths come from `ROTOR_X` and `SIDES` in `kit.mjs`. The reflector, the entry disc, the stepping mechanism, the shield, the battery box and the switch moved with them.
 - **The front hangs on a piano hinge along its whole lower edge**, as in the photographs. The source had it on loose rails. The node `Case_Flap` now sits on the pin of the hinge.
 - **The case stands flat on the table.** The four feet of the source are gone, the photographs show none; the lowest point is y = 0.
 - **Boards show rings and pores where they are cut**, on the finger joints too. The grain of a board runs along its length; faces across it get `Enigma_EndGrain`.
@@ -69,7 +70,7 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 - **No baked light (technique 3).** The lid, flap and cover move and the lamp switches on, so painted shadows would stay in the wrong place. Shade between parts is baked, because it depends little on the lamp.
 - **Meshopt, not Draco.** Its decoder is about a tenth of the size and unpacks faster.
 - **ETC1S for colour, UASTC for relief.** Small-format relief shows blocks in reflections. For colour both formats were compared close up on the wood and looked the same.
-- **The computer file stays below 23.9 MB**, because the private preview holds files as text of at most 32 MB.
+- **The computer file stays below 24.3 MB**, because the private preview holds files as text of at most 32 MB.
 - **Relief is half size on phones, except wood.** Next to each other the pictures look the same; the oak lost its pores, so it stays at 1024.
 - **The closed case is checked next to the closed model** (`node compare.mjs case closed,latch dark`), because the site swaps one for the other. Its `detail` also decides where the grain falls on the boards: keep 0.25.
 - **The closed case uses WebP**, so the first second needs no texture unpacker.
@@ -95,7 +96,7 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 
 ## Nodes and materials
 
-`Enigma` holds `Body` (everything fixed) and the moving nodes of the model contract, with the places and turns of the source, except the hinge of the front and the height of the whole. Meshes hang below them as `<name>_Mesh`, `<name>_Numbers` on rotors and `<name>_All` for copies. The scale of those lower nodes belongs to the compression, so move only the upper ones.
+`Enigma` holds `Body` (everything fixed) and the moving nodes of the model contract, with the places and turns of the source, except the hinge of the front, the height of the whole and the `x` of the rotors. Meshes hang below them as `<name>_Mesh`, `<name>_Numbers` on rotors and `<name>_All` for copies. The scale of those lower nodes belongs to the compression, so move only the upper ones.
 
 New nodes, all without a turn of their own, so rotation 0 is the closed case at rest:
 

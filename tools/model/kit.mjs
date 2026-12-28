@@ -2,6 +2,10 @@
 import { circle, lathe, merge, move, placed, plate, times, tube, turn } from './shapes.mjs';
 
 const { PI, cos, sin, round, hypot } = Math;
+// The rotors stand 28 mm apart, almost touching, as measured on photographs. x of their middles; on each of them
+// x of the ring of numbers and of the thumbwheel. The source has them 38 mm apart, with the ring on the right.
+export const ROTOR_X = { Left: -50.4, Middle: -22.4, Right: 5.6 }, NUMBERS_AT = -6.75, WHEEL_AT = 8.4;
+export const SIDES = [-102.5, 39.5]; // the inner faces of the two walls that hold them
 
 // Size of one texture tile in millimetres.
 export const TILE = { paint: 100, metal: 40, satin: 40, bakelite: 50, wood: 320, end: 64, cable: 11 };

@@ -56,27 +56,27 @@ export function keyboard(keys) {
   put('Inside', 'steel', 'In_Contact_Bars', ...bars);
 
   // The plate with the contacts of the switch, before the battery.
-  const [x0, z0, x1, z1] = [73.5, -73.5, 122.5, -15.5], y = 80, steelToo = [], pads = [], dark = [];
+  const [x0, z0, x1, z1] = [44.6, -73.5, 123.5, -15.5], y = 80, steelToo = [], pads = [], dark = [];
   put('Inside', 'rubber', 'In_Contact_Plate', lying(rect(x0, z0, x1, z1, 1.5), y, 2, { tile: TILE.bakelite, bevel: 0.3 }));
-  put('Inside', 'nickel', 'In_Contact_Posts', ...[[77, -70], [119, -70], [77, -19], [119, -19]].map((p) => post(p, FLOOR, y)));
-  const hub = [82, -40]; // below the pointer of the switch
-  for (let i = 0; i < 6; i++) { const a = -0.5 + i * 0.62; pads.push(placed(turned([[2.7, 0], [2.7, 1.5, 0.5], [0, 1.6]], { segments: 20, tile: TILE.metal }), move(hub[0] + 13 * cos(a), y + 2, hub[1] - 13 * sin(a) * (a > 2.2 ? 0.6 : 1)))); }
+  put('Inside', 'nickel', 'In_Contact_Posts', ...[[48.5, -70], [119, -70], [48.5, -19], [119, -19]].map((p) => post(p, FLOOR, y)));
+  const hub = [60, -40]; // below the pointer of the switch
+  for (let i = 0; i < 6; i++) { const a = -0.5 + i * 0.62; pads.push(placed(turned([[2.7, 0], [2.7, 1.5, 0.5], [0, 1.6]], { segments: 20, tile: TILE.metal }), move(hub[0] + 11.6 * cos(a), y + 2, hub[1] - 13 * sin(a) * (a > 2.2 ? 0.6 : 1)))); }
   dark.push(placed(lying([[-9, -5, 1.5], [-9, 5, 1.5], [6, 5, 1.5], [9, 0, 1.5], [6, -5, 1.5]], 0, 3, { tile: TILE.bakelite, bevel: 0.4 }), times(move(hub[0], y + 4.2, hub[1]), turn('y', 0.9))));
   pads.push(placed(turned([[3, 0], [3, 7.6, 0.3], [0, 7.6]], { segments: 24, tile: TILE.metal }), move(hub[0], y + 2, hub[1])));
   pads.push(placed(lying([[-12.4, -3.4, 0.6], [-12.4, 3.4, 0.6], [-7, 3.4, 0.4], [-7, -3.4, 0.4]], 0, 0.5, { bevel: 0.1 }), times(move(hub[0], y + 3.8, hub[1]), turn('y', 0.9))));
-  for (const [x, z] of [[90, -52], [99, -56], [108, -56], [101, -31], [109, -29], [119, -36], [104, -66]]) steelToo.push(placed(turned([[3, 0], [3, 1.2, 0.3], [2.4, 1.3]], { segments: 20, tile: TILE.metal }), move(x, y + 2, z)), screwAt([x, y + 3.2, z], '+y', 2.5, 1));
+  for (const [x, z] of [[86, -62], [95, -62], [90, -45], [86, -22], [94, -22], [118, -38], [118, -26]]) steelToo.push(placed(turned([[3, 0], [3, 1.2, 0.3], [2.4, 1.3]], { segments: 20, tile: TILE.metal }), move(x, y + 2, z)), screwAt([x, y + 3.2, z], '+y', 2.5, 1));
   // Two sprung bolts touch the terminals of the closed cover.
   for (const z of [-50, -32]) {
-    pads.push(placed(turned([[3.4, 0], [3.4, 2, 0.4], [1.5, 2.2], [1.5, 13], [2.8, 13, 0.3], [2.8, 15.6, 0.3], [1.1, 16.6, 0.7], [0, 16.8]], { segments: 20, tile: TILE.metal }), move(116, y + 2, z)));
-    dark.push(placed(spring(4.2, 14.8, 2.4, 6), times(move(116, y, z), turn('z', PI / 2))));
+    pads.push(placed(turned([[3.4, 0], [3.4, 2, 0.4], [1.5, 2.2], [1.5, 13], [2.8, 13, 0.3], [2.8, 15.6, 0.3], [1.1, 16.6, 0.7], [0, 16.8]], { segments: 20, tile: TILE.metal }), move(102, y + 2, z)));
+    dark.push(placed(spring(4.2, 14.8, 2.4, 6), times(move(102, y, z), turn('z', PI / 2))));
   }
   put('Inside', 'nickel', 'In_Contacts', ...pads);
   put('Inside', 'steel', 'In_Contact_Screws', ...steelToo);
   put('Inside', 'rubber', 'In_Contact_Lever', ...dark);
 
   // The battery lid has a spring catch.
-  const catch_ = facing([[93, 84, 1], [93, 95.5, 0.6], [103, 95.5, 0.6], [103, 84, 1]], -75.9, 0.8, { bevel: 0.2 });
-  put('Inside', 'nickel', 'In_Battery_Catch', catch_, lying(rect(93, -80, 103, -74.4, 0.8), 98.7, 0.6, { bevel: 0.15 }), acrossX([[-75.2, 95, 0.4], [-73.4, 97, 1], [-74.4, 99.3, 0.4], [-75, 99.3, 0.3], [-74.4, 97, 0.6], [-75.8, 95.6, 0.3]], 93, 10, { bevel: 0.1 }), screwAt([98, 88, -75.1], '+z', 1.8, 0.6));
+  const catch_ = facing([[82, 84, 1], [82, 95.5, 0.6], [92, 95.5, 0.6], [92, 84, 1]], -75.9, 0.8, { bevel: 0.2 });
+  put('Inside', 'nickel', 'In_Battery_Catch', catch_, lying(rect(82, -80, 92, -74.4, 0.8), 98.7, 0.6, { bevel: 0.15 }), acrossX([[-75.2, 95, 0.4], [-73.4, 97, 1], [-74.4, 99.3, 0.4], [-75, 99.3, 0.3], [-74.4, 97, 0.6], [-75.8, 95.6, 0.3]], 82, 10, { bevel: 0.1 }), screwAt([87, 88, -75.1], '+z', 1.8, 0.6));
   return out;
 }
 
