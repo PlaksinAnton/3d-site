@@ -12,6 +12,13 @@ const WHEEL = { pull: 27 ** 2, drag: 27 * 1.05 }; // the wheel hangs on that fin
 // Heavy things start and stop gently.
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
+// Shapes that nobody can see while the inner cover and its shield are shut, marked by tools/model/first.mjs.
+function findCovered(root) {
+  const meshes = [];
+  root.traverse((mesh) => { if (mesh.geometry?.userData.covered) meshes.push(mesh); });
+  return meshes;
+}
+
 export class MachineState {
   constructor() {
     // 0 is closed, 1 is open. For cables, 1 is plugged in.
@@ -43,6 +50,7 @@ export class MachineState {
       detents: Object.fromEntries(ROTORS.map((name) => [name, createDetent(root, name.slice(6))])),
       stays: ['L', 'R'].map((side) => createStay(root, side)),
       shield: root.getObjectByName('Rotor_Shield'), // a small door on the cover, over the wheels
+      covered: findCovered(root),
     };
   }
 
@@ -126,6 +134,7 @@ export class MachineState {
     nodes.cover.rotation.x = -100 * DEG * ease(now.cover);
     if (nodes.shield) nodes.shield.rotation.x = -100 * DEG * ease(now.shield);
     for (const place of nodes.stays) place();
+    for (const mesh of nodes.covered) mesh.visible = now.cover > 0 || now.shield > 0;
     for (const name of ROTORS) {
       const { angle } = this.rotors[name];
       nodes.rotors[name].rotation.x = angle;

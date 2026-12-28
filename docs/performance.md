@@ -70,6 +70,18 @@ On Antony's phone the private preview of the version above was ready after 11.2 
 
 After every new build of `enigma-desktop.glb`: `npm run site` in `tools/model/` makes the levels and then the first file (needs Playwright, about a minute).
 
+## The machine rebuilt after a real Enigma I (28 December 2026, 21:30)
+
+The new model has more parts, most of them under the inner cover. `first.mjs` marks the shapes of which nothing can be seen while that cover and its shield are shut (`covered`), and `machine-state.js` does not draw them until one of the two opens. 40 close views with and without them: 39 the same, one differs in 6 pixels of 810,000.
+
+| | Model before | Rebuilt model |
+| --- | --- | --- |
+| Triangles while turning | 508,000 | 458,000 |
+| Draw calls while turning | 73 | 90 |
+| Triangles while a part moves, with shadows | 884,000 | 748,000 |
+| First file of the machine | 9.0 MB | 8.4 MB |
+| Everything until the case opens, with Brotli | 12.2 MB | 11.9 MB |
+
 ## On a real phone (28 December 2026)
 
 Antony's Android phone, "Measure performance", one run of each version. Numbers: `docs/measurements/phone.json`.
