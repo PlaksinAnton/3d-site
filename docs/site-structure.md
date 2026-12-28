@@ -55,7 +55,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 - Drag always rotates, also when it starts on a point. A tap is under 400 ms and moves less than 10 px (touch) or 4 px (mouse).
 - Tap a point, or the lid, flap or cover itself, to move that part. Tap a rotor to turn it one step.
 - Tap a key to press it. A finger that rests on a key for 0.22 s holds it down and the lamp stays on. Moving on turns the machine and lets the key go. On a computer the letters of the keyboard work too, by place where the layout is not Latin.
-- A tap is a stroke of a tenth of a second and 0.6 s of light. Letters typed faster wait for each other.
+- A tap is a stroke of a tenth of a second, then the rotors reach the letter without running past it, then 0.6 s of light. A rotor turned by hand still runs slightly past the letter. Letters typed faster wait for each other.
 - The bar has buttons for turning, so nothing depends on dragging alone (WCAG 2.5.7).
 - The machine page does not scroll, so both scroll options in the notes are not needed there.
 

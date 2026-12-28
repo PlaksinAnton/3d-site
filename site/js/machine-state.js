@@ -15,6 +15,7 @@ const SETTING = { wheels: ['I', 'II', 'III'], reflector: 'B' };
 const WINDOW = { Rotor_Left: 4, Rotor_Middle: 13, Rotor_Right: 21 };
 const PLUGS = ['AM', 'FT', 'WX', 'GO', 'KL', 'BS'];
 const WHEEL = { pull: 27 ** 2, drag: 27 * 1.05 }; // the wheel hangs on that finger like on a spring
+const PAWLED = { pull: 40 ** 2, drag: 40 * 2 }; // a pawl hits its stop at the end, so the wheel cannot run past the letter
 // Heavy things start and stop gently.
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
@@ -30,7 +31,7 @@ export class MachineState {
     // 0 is closed, 1 is open. For cables, 1 is plugged in.
     this.goal = { lid: 1, flap: 1, cover: 0, shield: 0 };
     this.now = { lid: 1, flap: 1, cover: 0, shield: 0, cables: 1 };
-    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, speed: 0, push: 0, goal: 0 }]));
+    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, speed: 0, push: 0, goal: 0, hang: WHEEL }]));
     this.nodes = null;
     this.teeth = [false, false, true]; // which pawls the last key press found a tooth for
     this.turning = [];
@@ -48,10 +49,12 @@ export class MachineState {
         const over = turn >= ROTOR_STEP;
         for (const rotor of this.turning) {
           if (over) rotor.goal += ROTOR_STEP;
+          rotor.hang = PAWLED;
           rotor.push = rotor.goal + (over ? 0 : turn);
         }
         return over;
       },
+      isThere: () => this.turning.every((rotor) => Math.abs(rotor.goal - rotor.angle) < ROTOR_STEP * 0.05),
       encrypt: (letter) => cipher.lamp(letter, positions(), this.goal.flap ? PLUGS : []), // with the front shut no cable is there
       onLamp: (...letters) => this.onLamp?.(...letters),
     });
@@ -133,13 +136,17 @@ export class MachineState {
     for (let i = 0; i < steps; i++) {
       const left = Math.max(0, rotor.goal - rotor.push); // a pawl may be ahead
       rotor.push += Math.min(left, Math.max(ROTOR_STEP, left) / STEP_SECONDS * h); // several taps: faster
-      rotor.speed += ((rotor.push - rotor.angle) * WHEEL.pull - rotor.speed * WHEEL.drag) * h;
+      rotor.speed += ((rotor.push - rotor.angle) * rotor.hang.pull - rotor.speed * rotor.hang.drag) * h;
       rotor.angle += rotor.speed * h;
     }
     return true;
   }
 
-  stepRotor(name) { this.rotors[name].goal += ROTOR_STEP; }
+  // By hand.
+  stepRotor(name) {
+    this.rotors[name].goal += ROTOR_STEP;
+    this.rotors[name].hang = WHEEL;
+  }
 
   // Moves everything towards its goal. Returns true while something still moves.
   // `moved` tells whether this very step changed anything, the last one included.

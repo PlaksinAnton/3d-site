@@ -2,7 +2,7 @@
 // question whether a point is hidden. Testing every triangle would cost too much on a phone.
 // Boxes are [min, max] in the local space of their node, in metres.
 import * as THREE from 'three';
-import { LETTERS, placeOf } from './layout.js';
+import { KEY_Z, LETTERS, placeOf } from './layout.js';
 
 const AREAS = {
   Case_Lid: [[[-0.145, -0.006, 0], [0.145, 0.045, 0.347]]],
@@ -23,7 +23,7 @@ const AREAS = {
 };
 
 // Top of each row of keys. The boxes nearly touch, so on a phone a finger still finds a key.
-const KEYS = [[0.119, 0.078], [0.1145, 0.098], [0.11, 0.118]];
+const KEY_TOPS = [0.119, 0.1145, 0.11];
 
 export function createHitAreas(root) {
   const boxes = [];
@@ -41,9 +41,8 @@ export function createHitAreas(root) {
   }
   for (const letter of LETTERS) {
     const { x, row } = placeOf(letter);
-    const [top, z] = KEYS[row];
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.0225, 0.008, 0.0195));
-    box.position.set(x, top - 0.004, z);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.0225, 0.008, KEY_Z[1] - KEY_Z[0] - 0.0005));
+    box.position.set(x, KEY_TOPS[row] - 0.004, KEY_Z[row]);
     box.visible = false;
     box.userData = { part: 'Key', letter };
     root.add(box);

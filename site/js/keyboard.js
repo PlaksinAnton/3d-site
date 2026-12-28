@@ -1,11 +1,10 @@
 // Pressing keys. A key goes down, the frame under all keys swings, the pawls push the rotors one
-// tooth on, and only at the bottom the contact closes and a lamp lights, as in the real machine.
+// tooth on, and only then the contact closes and a lamp lights, as in the real machine.
 import * as THREE from 'three';
-import { LETTERS, placeOf, readRows } from './layout.js';
+import { KEY_Z, LETTERS, keyPlace, placeOf, readRows } from './layout.js';
 import { createLampGlow } from './lamp-glow.js';
 import { keyStroke } from './stroke.js';
 
-const ROW_Z = [78, 98, 118]; // mm, for keyStroke()
 const STRIP_ROOT = { y: 0.038, back: 0.026 }; // the strip turns about a point behind its key, see tools/model/keyboard.mjs
 const DOWN = 1 / 0.1; // full strokes per second
 const UP = 1 / 0.14;
@@ -21,15 +20,15 @@ const strokes = new Map(); // keyStroke() searches for its angles, so each is wo
 export function strokeAt(depth, row = 1) {
   const at = Math.round(depth * 60);
   const name = at * 3 + row;
-  if (!strokes.has(name)) strokes.set(name, keyStroke(smooth(at / 60), ROW_Z[row]));
+  if (!strokes.has(name)) strokes.set(name, keyStroke(smooth(at / 60), KEY_Z[row] * 1000));
   return strokes.get(name);
 }
 
 export class Keyboard {
   // `onStart()` comes when a key begins to go down and `onPush(depth)` on its way; it returns true once the
-  // rotors are over the crest. `encrypt(letter)` then tells the lamp, `onLamp` reports both letters.
-  constructor({ onStart, onPush, encrypt, onLamp }) {
-    Object.assign(this, { onStart, onPush, encrypt, onLamp });
+  // rotors are over the crest. When `isThere()`, the contact closes: `encrypt(letter)` tells the lamp, `onLamp` reports both letters.
+  constructor({ onStart, onPush, isThere, encrypt, onLamp }) {
+    Object.assign(this, { onStart, onPush, isThere, encrypt, onLamp });
     this.depths = new Map(); // letter: 0..1, only keys that are not up
     this.waiting = [];
     this.current = null;
@@ -78,7 +77,7 @@ export class Keyboard {
       if (this.depths.size > 1) this.moved = true;
       this.depths.set(current.letter, depth);
       current.pushed ||= this.onPush(depth);
-      if (depth === 1) {
+      if (depth === 1 && (current.lit || this.isThere())) {
         if (!current.lit) {
           this.lamp = this.encrypt(current.letter);
           this.onLamp?.(current.letter, this.lamp);
@@ -114,7 +113,7 @@ function createLetters(mesh) {
     mesh.geometry.attributes.position.needsUpdate = true;
   };
 }
-const away = (letter, { x, z }) => { const spot = placeOf(letter); return Math.hypot(spot.x - x, ROW_Z[spot.row] / 1000 - z); };
+const away = (letter, { x, z }) => { const key = keyPlace(letter); return Math.hypot(key.x - x, key.z - z); };
 
 // Finds the parts of a model that a key press moves. Returns set(keyboard, cover).
 export function createKeys(root) {
@@ -137,7 +136,7 @@ export function createKeys(root) {
   function setKey(letter, depth) {
     const { row } = placeOf(letter);
     const { drop, strip } = strokeAt(depth, row);
-    const z = ROW_Z[row] / 1000 - STRIP_ROOT.back;
+    const z = KEY_Z[row] - STRIP_ROOT.back;
     for (const { mesh, turns, rest } of copies) {
       const { i, matrix } = rest.get(letter);
       if (turns) place.makeTranslation(0, STRIP_ROOT.y, z).multiply(shift.makeRotationX(strip)).multiply(shift.makeTranslation(0, -STRIP_ROOT.y, -z));

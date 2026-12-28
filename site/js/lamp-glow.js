@@ -1,11 +1,10 @@
 // The one lamp that is lit: its glass, the letter over it and a little light around. The materials
 // ask whether they are close to it, so it costs no light source and nothing while it is dark.
 import * as THREE from 'three';
-import { placeOf } from './layout.js';
+import { lampPlace } from './layout.js';
 
 const GLASS_Y = 0.0885; // the lamps stand under the inner cover
 const LETTER_Y = 0.1042; // just over that cover
-const ROW_Z = 0.02;
 const lamp = { value: new THREE.Vector4() }; // place in the scene, brightness 0..1
 
 export function addGlow(material, kind) {
@@ -59,8 +58,8 @@ export function createLampGlow(root) {
     halo.visible = level > 0;
     lamp.value.w = level;
     if (!level) return;
-    const { x, row } = placeOf(letter);
-    lamp.value.set(x, cover > 0 ? GLASS_Y : LETTER_Y - 0.0035, row * ROW_Z, level);
-    halo.position.set(x, cover > 0 ? GLASS_Y + 0.003 : LETTER_Y, row * ROW_Z);
+    const { x, z } = lampPlace(letter);
+    lamp.value.set(x, cover > 0 ? GLASS_Y : LETTER_Y - 0.0035, z, level);
+    halo.position.set(x, cover > 0 ? GLASS_Y + 0.003 : LETTER_Y, z);
   };
 }
