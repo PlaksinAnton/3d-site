@@ -64,7 +64,7 @@ On Antony's phone the private preview of the version above was ready after 11.2 
 
 - **First file** (`tools/model/first.mjs`): the machine as the first view shows it. Shapes are the finest level (0.06 mm off at most), pictures come without their largest copies, and what the shut inner cover hides is left out. `seen.mjs` finds that out by looking at the machine from 300 places.
 - **Full file**: starts downloading when the first stands on the table, is unpacked after the intro and takes the place of the first in the same position. Until then the button "Lift cover" is not there, and a very close view is less sharp.
-- **Preview**: claude.ai refuses `.glb`. The models used to travel as text, a third larger and slow to turn back. Now they are wrapped in a `.wasm` file and need no decoding.
+- **Preview**: claude.ai refuses `.glb`, so the models still travel there as text, a third larger and slow to turn back. Load times measured in the preview are therefore longer than on a real host.
 - **Slowest frames**: when the browser missed one refresh of a 120 Hz screen, the page waited for one more and the picture came after 25 ms, 40 fps. Missed refreshes are now counted, so it comes on time.
 - "Measure performance" now tells when the first file was downloaded and unpacked and when the full detail was there.
 
