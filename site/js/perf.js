@@ -28,6 +28,10 @@ export async function measure(viewer) {
     ['Texture memory', megabytes(textureBytes)],
     ['Files loaded', fileBytes ? megabytes(fileBytes) : 'not reported'],
     ['Model ready after', readyAfter ? `${(readyAfter / 1000).toFixed(1)} s` : 'not reported'],
+    ...[['Of it: downloaded by', 'first-downloaded'], ['Of it: unpacked by', 'first-unpacked'], ['Full detail after', 'model-full']]
+      .map(([label, mark]) => [label, performance.getEntriesByName(mark)[0]?.startTime])
+      .filter(([, time]) => time)
+      .map(([label, time]) => [label, `${(time / 1000).toFixed(1)} s`]),
     ['Canvas', `${width} × ${height}`],
   ];
 }

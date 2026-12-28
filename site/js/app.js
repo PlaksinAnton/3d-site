@@ -112,7 +112,7 @@ async function set3DUp() {
 
   tableFiles.then((images) => viewer.setTable(images)).catch((error) => console.warn('No table texture:', error));
   caseFile.then((root) => viewer.setCase(root)).then(() => performance.mark('case-ready')).catch((error) => console.warn('No case model:', error));
-  machineReady = machineFile.then((root) => viewer.setMachine(root)).then(() => {
+  machineReady = machineFile.then((root) => viewer.setMachine(root, { light: inTwoSteps })).then(() => {
     shownBytes = 1;
     performance.mark('model-ready');
   });
@@ -177,7 +177,10 @@ $('#replay-button').addEventListener('click', async () => {
 for (const button of document.querySelectorAll('[data-show]')) {
   button.addEventListener('click', async () => {
     if (!await skipToMachine()) return;
-    if (button.dataset.show === 'rotors') viewer.lookAtRotors();
+    if (button.dataset.show === 'rotors') {
+      await fullReady; // the light version has nothing under the inner cover
+      viewer.lookAtRotors();
+    }
     else viewer.showPart(button.dataset.show);
   });
 }

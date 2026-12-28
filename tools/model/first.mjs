@@ -2,11 +2,13 @@
 //   node first.mjs        (after levels.mjs)
 // It is the same machine as far as the first view can show: the finest level of every shape instead of
 // the full one, and the pictures without their largest copies, which the graphics card does not read from
-// that distance. The copies that stay are the same bytes. The full file replaces it while nobody notices.
+// that distance. The copies that stay are the same bytes. What the inner cover hides is left out, so the
+// site keeps that cover shut until the full file has taken its place, unnoticed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { findSeen } from './seen.mjs';
 
 // Longest side of the largest copy that stays. The first view shows about 4 pixels per millimetre at rest
 // and fewer in movement; the numbers behind are pixels of the picture per millimetre of the machine.
@@ -18,6 +20,9 @@ const SIDES = {
   wood_normal: 1024, wood_orm: 1024, // 3
 };
 const SIDE = 512; // all others: 8 and more
+
+const HIDDEN = /^(Body|Cover|Rotor|Collar|Bulb) /; // shapes that lie partly under the inner cover
+const MARGIN = 1; // so many rings of neighbours of a triangle in sight stay too
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -35,50 +40,69 @@ for (const mesh of root.listMeshes()) {
   }
 }
 if (!levels.size) throw new Error('enigma-desktop.glb has no levels: run levels.mjs first');
-const isLevel = new Set([...levels.values()].flat().map(({ primitive }) => primitive));
-let triangles = 0;
-for (const mesh of root.listMeshes()) {
-  for (const primitive of mesh.listPrimitives()) {
-    if (isLevel.has(primitive)) continue;
-    const [finest, ...rougher] = (levels.get(primitive.getExtras().shape) ?? []).sort((a, b) => a.error - b.error).map((level) => level.primitive);
-    if (!finest) continue;
-    primitive.setIndices(finest.getIndices());
-    triangles += finest.getIndices().getCount() / 3;
-    for (const semantic of finest.listSemantics()) finest.setAttribute(semantic, null);
-    isLevel.delete(finest);
-    finest.dispose();
-    keepUsedPoints([primitive, ...rougher]);
-  }
+const shapes = root.listMeshes().flatMap((mesh) => mesh.listPrimitives()).filter((primitive) => primitive.getExtras().shape);
+for (const primitive of shapes) {
+  const [finest] = (levels.get(primitive.getExtras().shape) ?? []).sort((a, b) => a.error - b.error);
+  if (finest) keepTriangles(primitive, finest.primitive.getIndices().getArray());
 }
-for (const mesh of root.listMeshes()) if (!mesh.listPrimitives().length) { mesh.listParents().forEach((parent) => parent.propertyType === 'Node' && parent.dispose()); mesh.dispose(); }
-for (const accessor of root.listAccessors()) if (accessor.listParents().every((parent) => parent === root)) accessor.dispose();
+// Only the finest level is used, under the name of the full shape.
+const extra = root.listScenes().find((scene) => scene.getName() === 'Levels');
+for (const node of extra.listChildren()) {
+  node.getMesh().listPrimitives().forEach((primitive) => primitive.dispose());
+  node.getMesh().dispose();
+  node.dispose();
+}
+extra.dispose();
+await write();
 
-const bytes = await io.writeBinary(document);
-writeFileSync(asset('first'), bytes);
-const pictures = root.listTextures().reduce((sum, texture) => sum + texture.getImage().length, 0);
-console.log(`enigma-first.glb ${(bytes.length / 1e6).toFixed(2)} MB, pictures ${(pictures / 1e6).toFixed(2)} MB, shapes ${triangles} triangles without copies`);
+const seen = await findSeen();
+for (const primitive of shapes) {
+  const { shape } = primitive.getExtras();
+  if (HIDDEN.test(shape) && seen[shape]) keepTriangles(primitive, inSight(primitive, seen[shape]));
+}
+await write();
 
-// The primitives share their points. The points none of them draws are left out.
-function keepUsedPoints(primitives) {
-  const count = primitives[0].getAttribute('POSITION').getCount();
-  const place = new Uint32Array(count).fill(count);
-  const kept = [];
-  for (const primitive of primitives) {
-    for (const point of primitive.getIndices().getArray()) if (place[point] === count) place[point] = kept.push(point) - 1;
+async function write() {
+  for (const accessor of root.listAccessors()) if (accessor.listParents().every((parent) => parent === root)) accessor.dispose();
+  const bytes = await io.writeBinary(document);
+  writeFileSync(asset('first'), bytes);
+  const pictures = root.listTextures().reduce((sum, texture) => sum + texture.getImage().length, 0);
+  const triangles = shapes.reduce((sum, primitive) => sum + primitive.getIndices().getCount() / 3, 0);
+  console.log(`enigma-first.glb ${(bytes.length / 1e6).toFixed(2)} MB, pictures ${(pictures / 1e6).toFixed(2)} MB, shapes ${triangles} triangles without copies`);
+}
+
+// The triangles marked with 1 and their neighbours. Points at the same place count as one.
+function inSight(primitive, marks) {
+  const index = primitive.getIndices().getArray();
+  const points = primitive.getAttribute('POSITION').getArray();
+  const names = new Map();
+  const place = Array.from(index, (point) => {
+    const key = points.subarray(point * 3, point * 3 + 3).join();
+    if (!names.has(key)) names.set(key, names.size);
+    return names.get(key);
+  });
+  const stays = Uint8Array.from(marks);
+  for (let round = 0; round < MARGIN; round++) {
+    const near = new Uint8Array(names.size);
+    place.forEach((name, i) => { if (stays[Math.floor(i / 3)]) near[name] = 1; });
+    place.forEach((name, i) => { if (near[name]) stays[Math.floor(i / 3)] = 1; });
   }
-  const attributes = new Map(primitives[0].listSemantics().map((semantic) => {
-    const old = primitives[0].getAttribute(semantic);
+  return index.filter((_, i) => stays[Math.floor(i / 3)]);
+}
+
+// Gives the primitive these triangles and leaves out the points none of them uses.
+function keepTriangles(primitive, triangles) {
+  const place = new Map();
+  for (const point of triangles) if (!place.has(point)) place.set(point, place.size);
+  const index = (place.size < 65535 ? Uint16Array : Uint32Array).from(triangles, (point) => place.get(point));
+  primitive.setIndices(primitive.getIndices().clone().setArray(index));
+  for (const semantic of primitive.listSemantics()) {
+    const old = primitive.getAttribute(semantic);
     const size = old.getElementSize();
     const from = old.getArray();
-    const to = new from.constructor(kept.length * size);
-    kept.forEach((point, i) => to.set(from.subarray(point * size, (point + 1) * size), i * size));
-    return [semantic, old.clone().setArray(to)];
-  }));
-  for (const primitive of primitives) {
-    const old = primitive.getIndices();
-    const index = (kept.length < 65535 ? Uint16Array : Uint32Array).from(old.getArray(), (point) => place[point]);
-    primitive.setIndices(old.clone().setArray(index));
-    for (const [semantic, accessor] of attributes) primitive.setAttribute(semantic, accessor);
+    const to = new from.constructor(place.size * size);
+    for (const [point, i] of place) to.set(from.subarray(point * size, (point + 1) * size), i * size);
+    primitive.setAttribute(semantic, old.clone().setArray(to));
   }
 }
 

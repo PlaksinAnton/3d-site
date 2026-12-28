@@ -49,9 +49,25 @@ Together about five times less work per second on a 120 Hz screen and 2.6 times 
 - **Order** (`orderParts` in `levels.js`): the cover, keys and case first, the table and the room last, so that hidden surfaces are not painted. 15–25% less time, same picture.
 - **Anisotropy** 8 instead of 16: same picture.
 
-`node levels.mjs desktop` in `tools/model/` has to run after every new build of `enigma-desktop.glb`. Without it the site works, but always draws the full shapes.
+Textures take 221 MB (calculated, the table and the room are not in a compressed format). That is the price of the look: it costs memory, not work in every frame.
 
-The download is 24.6 MB with Brotli, and textures take 221 MB (calculated, the table and the room are not in a compressed format). Both are the price of the look and were left alone: they cost loading time and memory, not work in every frame.
+## Opening the case sooner (28 December 2026, night)
+
+On Antony's phone the private preview of the version above was ready after 11.2 s, with 60 fps on average, 37 in the slowest 1% and 31 MB of files. The phone got less warm than before.
+
+| Until the case opens | Before | Now |
+| --- | --- | --- |
+| Model file | 24.3 MB | 9.0 MB |
+| Same file in the private preview | 32.4 MB as text | 9.0 MB |
+| Unpacked triangles, copies counted once | all | a fifth |
+
+- **First file** (`tools/model/first.mjs`): the machine as the first view shows it. Shapes are the finest level (0.06 mm off at most), pictures come without their largest copies, and what the shut inner cover hides is left out. `seen.mjs` finds that out by looking at the machine from 300 places.
+- **Full file**: starts downloading when the first stands on the table, is unpacked after the intro and takes the place of the first in the same position. Until then the button "Lift cover" is not there, and a very close view is less sharp.
+- **Preview**: claude.ai refuses `.glb`. The models used to travel as text, a third larger and slow to turn back. Now they are wrapped in a `.wasm` file and need no decoding.
+- **Slowest frames**: when the browser missed one refresh of a 120 Hz screen, the page waited for one more and the picture came after 25 ms, 40 fps. Missed refreshes are now counted, so it comes on time.
+- "Measure performance" now tells when the first file was downloaded and unpacked and when the full detail was there.
+
+After every new build of `enigma-desktop.glb`: `node levels.mjs desktop && node first.mjs` in `tools/model/` (needs Playwright, about a minute).
 
 ## On a real phone (28 December 2026)
 

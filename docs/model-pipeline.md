@@ -43,6 +43,7 @@ node compare.mjs mobile home,rotors lit    # pictures next to the source, needs 
 5. **Text** (`labels.mjs`). Each line is a flat patch. The texture holds the distance to the edge of the letters, so they stay clean at any size. The numbers of the rotors use the same sheet with a material of their own, which cuts them into the metal.
 6. **Join** (`build.mjs`). One mesh per material inside each moving group. Keys, windows, lamp collars, bulbs and jacks are stored once and drawn 26 times by one command (`EXT_mesh_gpu_instancing`). The three rotors share one mesh.
 7. **Levels** (`node levels.mjs desktop`, after every build). Adds lighter shapes for a distant camera to the file. The full shapes stay as they are. See `docs/performance.md`.
+8. **First file** (`node first.mjs`, after the levels). Makes `enigma-first.glb`, the light machine that opens the case. Run both after every build, or the first file shows the old machine.
 
 The site finishes the look in `site/js/surface.js`: it mixes in worn edges and dirt, cuts out the letters, engraves the numbers of the rotors with half-lost black paint and gives glass its bright rim. Without this file the letters are not readable.
 

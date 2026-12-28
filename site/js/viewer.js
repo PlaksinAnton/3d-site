@@ -29,7 +29,7 @@ const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25
 const POINTS = [
   { id: 'lid', on: 'Case_Lid', at: [0.06, 0, 0.349], atClosed: [0, 0.047, 0.17], open: 'Open lid', close: 'Close lid' },
   { id: 'flap', on: 'Case_Flap', at: [-0.08, 0.057, 0.01], open: 'Open front', close: 'Close front' },
-  { id: 'cover', on: 'Cover', at: [-0.085, 0.003, 0.13], open: 'Lift cover', close: 'Lower cover', when: (now) => now.lid > 0.6 },
+  { id: 'cover', on: 'Cover', at: [-0.085, 0.003, 0.13], open: 'Lift cover', close: 'Lower cover', when: (now, complete) => complete && now.lid > 0.6 },
   { id: 'rotors', on: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
 const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover' };
@@ -53,6 +53,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let model = null;
   let standIn = createStandIn();
   scene.add(standIn);
+  let complete = false; // false while the light version stands here, which has nothing under the inner cover
   let hits = null;
   let levels = null;
 
@@ -319,7 +320,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (!model || intro) return;
     const { clientWidth: width, clientHeight: height } = stage;
     for (const { id, on, button, node, at, atClosed, when } of points) {
-      const shown = !when || when(machine.now);
+      const shown = !when || when(machine.now, complete);
       button.hidden = !shown;
       if (!shown) continue;
       const position = node.localToWorld(atClosed.clone().lerp(at, machine.now[id] ?? 1));
@@ -348,6 +349,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   function setPart(part, open) {
+    if (part === 'cover' && open && !complete) return;
     machine.set(part, open);
     if (!machine.isOpen('cover')) setRotorView(false);
     changed();
@@ -562,7 +564,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   // Comes twice: first the light version, then the full one in its place, in the same position.
-  async function setMachine(root) {
+  async function setMachine(root, { light = false } = {}) {
     tuneMaterials(root);
     const nodes = machine.prepare(root); // before the shaders are compiled: it changes those of the cables
     await warmUp(root);
@@ -574,6 +576,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     machine.take(nodes);
     levels?.choose(camera, null); // so that the old full shapes are freed too
     levels = newLevels;
+    complete = !light;
     scene.remove(standIn);
     if (model) {
       scene.remove(model);
