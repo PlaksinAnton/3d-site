@@ -2,6 +2,7 @@
 // question whether a point is hidden. Testing every triangle would cost too much on a phone.
 // Boxes are [min, max] in the local space of their node, in metres.
 import * as THREE from 'three';
+import { LETTERS, placeOf } from './layout.js';
 
 const AREAS = {
   Case_Lid: [[[-0.145, -0.006, 0], [0.145, 0.045, 0.347]]],
@@ -21,6 +22,9 @@ const AREAS = {
   ],
 };
 
+// Top of each row of keys. The boxes nearly touch, so on a phone a finger still finds a key.
+const KEYS = [[0.119, 0.078], [0.1145, 0.098], [0.11, 0.118]];
+
 export function createHitAreas(root) {
   const boxes = [];
   for (const [name, areas] of Object.entries(AREAS)) {
@@ -35,21 +39,31 @@ export function createHitAreas(root) {
       boxes.push(box);
     }
   }
+  for (const letter of LETTERS) {
+    const { x, row } = placeOf(letter);
+    const [top, z] = KEYS[row];
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.0225, 0.008, 0.0195));
+    box.position.set(x, top - 0.004, z);
+    box.visible = false;
+    box.userData = { part: 'Key', letter };
+    root.add(box);
+    boxes.push(box);
+  }
   const raycaster = new THREE.Raycaster();
   const direction = new THREE.Vector3();
   const nearest = () => raycaster.intersectObjects(boxes, false)[0];
   return {
-    // Name of the node under a screen position in clip space (-1..1).
+    // What lies under a screen position in clip space (-1..1): { part, letter }. Letter is for keys only.
     at(point, camera) {
       raycaster.setFromCamera(point, camera);
-      return nearest()?.object.userData.part ?? null;
+      return nearest()?.object.userData ?? null;
     },
     // `own` is the node the position belongs to: it does not hide its own point.
     hides(position, camera, own) {
       direction.copy(position).sub(camera.position);
       const distance = direction.length();
       raycaster.set(camera.position, direction.divideScalar(distance));
-      const hit = raycaster.intersectObjects(boxes, false).find(({ object }) => own === 'Enigma' || object.userData.part !== own);
+      const hit = raycaster.intersectObjects(boxes, false).find(({ object }) => object.userData.part !== 'Key' && (own === 'Enigma' || object.userData.part !== own));
       return Boolean(hit) && hit.distance < distance - 0.02;
     },
   };

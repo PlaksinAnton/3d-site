@@ -101,6 +101,7 @@ async function set3DUp() {
       caseButton.textContent = caseOpen ? 'Close case' : 'Open case';
       caseButton.dataset.open = caseOpen;
     },
+    onLamp(key, lamp) { $('#lamp-note').textContent = `${key} lights ${lamp}`; },
   });
   window.enigma = viewer; // for the console and browser tests
   viewer.setQuality(quality);

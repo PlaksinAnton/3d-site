@@ -1,5 +1,6 @@
 // Look of the model's materials, by their names in the GLB.
 import * as THREE from 'three';
+import { addGlow } from './lamp-glow.js';
 import { addWear, engrave, rimGlass, sharpenLetters } from './surface.js';
 
 // Real refraction renders the scene twice. Thin glass looks the same as a nearly clear
@@ -26,6 +27,7 @@ export function tuneMaterials(root) {
           ...look, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 2.2,
         }), { name: material.name }));
         if (material.name.startsWith('Glass_')) rimGlass(glass.get(material.name), material.name === 'Glass_Bulb' ? 0.55 : 0.3);
+        if (material.name === 'Glass_Bulb') addGlow(glass.get(material.name), 'glass');
       }
       object.material = glass.get(material.name);
       object.renderOrder = 2; // over the lettering, which is transparent too
@@ -38,6 +40,7 @@ export function tuneMaterials(root) {
       material.roughness = 0.9; // dull ink: a shine would wash out the black figures
       material.envMapIntensity = 0.4;
       sharpenLetters(material);
+      addGlow(material, 'letter');
     }
     else if (material.name === 'Enigma_Engraving') engrave(material);
     else addWear(material);
