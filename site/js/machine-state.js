@@ -1,9 +1,10 @@
 // Opening and closing of the case. Knows node names only, so it works the same
 // for any version of the model.
 import { createCables } from './cables.js';
+import { createDetent, createStay } from './linkages.js';
 
 const DEG = Math.PI / 180;
-const SPEED = { lid: 0.68, flap: 0.85, cover: 0.9, cables: 0.85 }; // full travels per second
+const SPEED = { lid: 0.68, flap: 0.85, cover: 0.9, shield: 1.2, cables: 0.85 }; // full travels per second
 const ROTORS = ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'];
 const ROTOR_STEP = (Math.PI * 2) / 26;
 const STEP_SECONDS = 0.2; // how long a finger pushes the wheel to the next letter
@@ -14,8 +15,8 @@ const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 export class MachineState {
   constructor() {
     // 0 is closed, 1 is open. For cables, 1 is plugged in.
-    this.goal = { lid: 1, flap: 1, cover: 0 };
-    this.now = { lid: 1, flap: 1, cover: 0, cables: 1 };
+    this.goal = { lid: 1, flap: 1, cover: 0, shield: 0 };
+    this.now = { lid: 1, flap: 1, cover: 0, shield: 0, cables: 1 };
     this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, speed: 0, push: 0, goal: 0 }]));
     this.nodes = null;
   }
@@ -31,6 +32,9 @@ export class MachineState {
     this.nodes = {
       lid: node('Case_Lid'), flap: node('Case_Flap'), cover: node('Cover'), setCablesGone: createCables(cables),
       rotors: Object.fromEntries(ROTORS.map((name) => [name, node(name)])),
+      detents: Object.fromEntries(ROTORS.map((name) => [name, createDetent(root, name.slice(6))])),
+      stays: ['L', 'R'].map((side) => createStay(root, side)),
+      shield: root.getObjectByName('Rotor_Shield'), // a small door on the cover, over the wheels
     };
     this.apply();
   }
@@ -41,6 +45,8 @@ export class MachineState {
     this.goal[part] = open ? 1 : 0;
     if (part === 'cover' && open) this.goal.lid = 1; // the cover sits under the lid
     if (part === 'lid' && !open) this.goal.cover = 0;
+    if (part === 'shield' && open) Object.assign(this.goal, { lid: 1, cover: 0 });
+    if (part === 'cover' || (part === 'lid' && !open)) this.goal.shield = 0; // it folds flat first
   }
 
   setAll(open) {
@@ -50,9 +56,9 @@ export class MachineState {
 
   // Puts lid, flap and cables there at once, without the movement.
   jumpTo(open) {
-    this.goal.cover = 0;
+    this.goal.cover = this.goal.shield = 0;
     this.setAll(open);
-    Object.assign(this.now, { lid: this.goal.lid, flap: this.goal.flap, cables: this.goal.flap, cover: 0 });
+    Object.assign(this.now, { lid: this.goal.lid, flap: this.goal.flap, cables: this.goal.flap, cover: 0, shield: 0 });
     this.apply();
   }
 
@@ -89,8 +95,9 @@ export class MachineState {
       now[part] += Math.sign(delta) * Math.min(Math.abs(delta), SPEED[part] * dt);
     };
     // Parts wait for whatever is in their way.
-    if (goal.lid || now.cover < 0.02) move('lid', goal.lid);
-    if (!goal.cover || now.lid > 0.6) move('cover', goal.cover);
+    if (goal.lid || (now.cover < 0.02 && now.shield < 0.02)) move('lid', goal.lid);
+    if (!goal.cover || (now.lid > 0.6 && now.shield < 0.02)) move('cover', goal.cover);
+    if (!goal.shield || (now.lid > 0.6 && now.cover < 0.02)) move('shield', goal.shield);
     // Opening everything: the lid goes first, the front follows.
     const lidFirst = goal.lid && now.lid < 0.25;
     if (goal.flap ? !lidFirst : now.cables === 0) move('flap', goal.flap);
@@ -101,7 +108,7 @@ export class MachineState {
       if (this.turnRotor(rotor, dt)) turning = this.moved = true;
     }
     this.apply();
-    return turning || ['lid', 'flap', 'cover'].some((part) => now[part] !== goal[part]) || now.cables !== goal.flap;
+    return turning || ['lid', 'flap', 'cover', 'shield'].some((part) => now[part] !== goal[part]) || now.cables !== goal.flap;
   }
 
   apply() {
@@ -110,7 +117,13 @@ export class MachineState {
     nodes.lid.rotation.x = -105 * DEG * ease(now.lid);
     nodes.flap.rotation.x = 90 * DEG * ease(now.flap);
     nodes.cover.rotation.x = -100 * DEG * ease(now.cover);
-    for (const name of ROTORS) nodes.rotors[name].rotation.x = this.rotors[name].angle;
+    if (nodes.shield) nodes.shield.rotation.x = -100 * DEG * ease(now.shield);
+    for (const place of nodes.stays) place();
+    for (const name of ROTORS) {
+      const { angle } = this.rotors[name];
+      nodes.rotors[name].rotation.x = angle;
+      nodes.detents[name](angle);
+    }
     nodes.setCablesGone(1 - now.cables);
   }
 }

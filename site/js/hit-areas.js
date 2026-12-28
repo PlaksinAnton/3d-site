@@ -7,6 +7,7 @@ const AREAS = {
   Case_Lid: [[[-0.145, -0.006, 0], [0.145, 0.045, 0.347]]],
   Case_Flap: [[[-0.14, 0, -0.002], [0.14, 0.1, 0.013]]],
   Cover: [[[-0.124, -0.004, -0.003], [0.124, 0.005, 0.215]]],
+  Rotor_Shield: [[[-0.09, -0.004, 0], [0.09, 0.012, 0.075]]], // replace by its real size
   Rotor_Left: [[[-0.018, -0.047, -0.047], [0.018, 0.047, 0.047]]],
   Rotor_Middle: [[[-0.018, -0.047, -0.047], [0.018, 0.047, 0.047]]],
   Rotor_Right: [[[-0.018, -0.047, -0.047], [0.018, 0.047, 0.047]]],
@@ -24,6 +25,7 @@ export function createHitAreas(root) {
   const boxes = [];
   for (const [name, areas] of Object.entries(AREAS)) {
     const node = root.name === name ? root : root.getObjectByName(name);
+    if (!node) continue; // Rotor_Shield is new
     for (const [min, max] of areas) {
       const box = new THREE.Mesh(new THREE.BoxGeometry(...max.map((v, i) => v - min[i])));
       box.position.set(...max.map((v, i) => (v + min[i]) / 2));
