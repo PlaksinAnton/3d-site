@@ -1,4 +1,5 @@
 import { loadCase, loadMachine, loadTable } from './model-loader.js';
+import './mechanism.js';
 import { FULL_QUALITY, fullQuality, pickQuality, watchQuality } from './quality.js';
 
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
@@ -29,8 +30,9 @@ document.addEventListener('keydown', (event) => {
 narrow.addEventListener('change', () => setMenu(false));
 
 // Pages. One document, so the 3D canvas survives moving between them.
+// An address may name a place on the page as well: #how-its-built/rotors.
 function currentPage() {
-  const name = location.hash.slice(1);
+  const [name] = location.hash.slice(1).split('/');
   return PAGES.includes(name) ? name : 'machine';
 }
 
@@ -45,8 +47,10 @@ function showPage(moveFocus = true) {
   const heading = document.querySelector(`[data-view="${page}"] h1`);
   document.title = page === 'machine' ? 'Enigma' : `${heading.textContent} · Enigma`;
   setMenu(false);
-  window.scrollTo(0, 0);
-  if (moveFocus && page !== 'machine') heading.focus({ preventScroll: true });
+  const place = document.getElementById(location.hash.slice(1));
+  if (place) place.scrollIntoView();
+  else window.scrollTo(0, 0);
+  if (moveFocus && page !== 'machine') (place?.querySelector('h2') ?? heading).focus({ preventScroll: true });
   viewer?.setActive(page === 'machine');
   if (page === 'machine') start3D().then(startIntro);
 }
@@ -177,11 +181,10 @@ $('#replay-button').addEventListener('click', async () => {
 for (const button of document.querySelectorAll('[data-show]')) {
   button.addEventListener('click', async () => {
     if (!await skipToMachine()) return;
-    if (button.dataset.show === 'rotors') {
-      await fullReady; // the light version has nothing under the inner cover
-      viewer.lookAtRotors();
-    }
-    else viewer.showPart(button.dataset.show);
+    const { show } = button.dataset;
+    if (/^(rotors|cover|shield)$/.test(show)) await fullReady; // the light version has nothing under the inner cover
+    if (show === 'rotors') viewer.lookAtRotors();
+    else viewer.showPart(show);
   });
 }
 
