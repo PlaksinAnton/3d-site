@@ -349,7 +349,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   function setPart(part, open) {
-    if (part === 'cover' && open && !complete) return;
+    if (/^(cover|shield)$/.test(part) && open && !complete) return;
     machine.set(part, open);
     if (!machine.isOpen('cover')) setRotorView(false);
     changed();

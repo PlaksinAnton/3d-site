@@ -67,7 +67,7 @@ On Antony's phone the private preview of the version above was ready after 11.2 
 - **Slowest frames**: when the browser missed one refresh of a 120 Hz screen, the page waited for one more and the picture came after 25 ms, 40 fps. Missed refreshes are now counted, so it comes on time.
 - "Measure performance" now tells when the first file was downloaded and unpacked and when the full detail was there.
 
-After every new build of `enigma-desktop.glb`: `node levels.mjs desktop && node first.mjs` in `tools/model/` (needs Playwright, about a minute).
+After every new build of `enigma-desktop.glb`: `npm run site` in `tools/model/` makes the levels and then the first file (needs Playwright, about a minute).
 
 ## On a real phone (28 December 2026)
 

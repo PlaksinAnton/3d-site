@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "site": "node levels.mjs desktop && node first.mjs",
     "visibility": "node visibility.mjs",
     "compare": "node compare.mjs"
   },

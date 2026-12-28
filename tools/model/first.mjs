@@ -21,7 +21,7 @@ const SIDES = {
 };
 const SIDE = 512; // all others: 8 and more
 
-const HIDDEN = /^(Body|Cover|Rotor|Collar|Bulb) /; // shapes that lie partly under the inner cover
+const WHOLE = /^(Case|Key|Jack|Cable)/; // shapes in the open; all others may lie under the inner cover
 const MARGIN = 1; // so many rings of neighbours of a triangle in sight stay too
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
@@ -58,7 +58,7 @@ await write();
 const seen = await findSeen();
 for (const primitive of shapes) {
   const { shape } = primitive.getExtras();
-  if (HIDDEN.test(shape) && seen[shape]) keepTriangles(primitive, inSight(primitive, seen[shape]));
+  if (!WHOLE.test(shape) && seen[shape]) keepTriangles(primitive, inSight(primitive, seen[shape]));
 }
 await write();
 
@@ -87,6 +87,7 @@ function inSight(primitive, marks) {
     place.forEach((name, i) => { if (stays[Math.floor(i / 3)]) near[name] = 1; });
     place.forEach((name, i) => { if (near[name]) stays[Math.floor(i / 3)] = 1; });
   }
+  if (!stays.includes(1)) stays[0] = 1; // a file may not hold an empty shape
   return index.filter((_, i) => stays[Math.floor(i / 3)]);
 }
 
