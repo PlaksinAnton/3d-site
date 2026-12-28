@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { createLevels } from './levels.js';
 import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
@@ -53,6 +54,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let standIn = createStandIn();
   scene.add(standIn);
   let hits = null;
+  let levels = null;
 
   // The whole stage listens, not only the canvas, so a drag can begin on a point.
   const controls = new OrbitControls(camera, stage);
@@ -270,6 +272,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (renderer.getPixelRatio() !== wanted) renderer.setPixelRatio(wanted);
   }
 
+  function chooseLevels() {
+    camera.updateMatrixWorld();
+    levels?.choose(camera, saving ? renderer.domElement.height : null);
+  }
+
   function draw(time) {
     frame = 0;
     if (!isDue(time)) return invalidate();
@@ -298,6 +305,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (busy || trail) busyTime = time; // a resting finger may move again at any moment
     drifting = !busy && !trail;
     setDensity(saving && time - busyTime < CALM ? Math.min(density, MOVING_DENSITY) : density);
+    chooseLevels();
     if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
     renderer.domElement.style.visibility = '';
@@ -572,6 +580,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     tuneMaterials(root);
     machine.bind(root); // before the shaders are compiled: it changes those of the cables
     await warmUp(root);
+    root.updateMatrixWorld(true);
+    levels = createLevels(root);
     machine.nodes.setCablesGone(0); // absent at the start, but they have to be ready too
     await rehearse(root);
     machine.apply();
@@ -628,6 +638,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       setDensity(density);
       place({ ...view, target: new THREE.Vector3(...target) });
       controls.update();
+      chooseLevels();
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
     },
@@ -635,6 +646,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       setDensity(density);
       place(ROTOR_VIEW);
       controls.update();
+      chooseLevels();
       room.setFill(machine.now.cover);
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
