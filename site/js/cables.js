@@ -58,18 +58,11 @@ function bend(material, uGone) {
   return material;
 }
 
-// The points of the two plugs, one list for each.
-function splitPlugs(points) {
-  const far = (from) => points.reduce((best, p) => (p.distanceToSquared(from) > best.distanceToSquared(from) ? p : best));
-  const a = far(points[0]);
-  const b = far(a);
-  const first = (p) => p.distanceToSquared(a) < p.distanceToSquared(b);
-  return [points.filter(first), points.filter((p) => !first(p))];
-}
+const IN_PLUG = 0.0075; // so much of each end of the wire sits in its plug
 
-// How freely each point of a wire hangs: 0 at both plugs, 1 half way. Measured along the wire,
-// from where it comes out of the plug, so its ends keep to the plugs whatever its shape.
-function freedom(mesh, points, plugs) {
+// How freely each point of a wire hangs: 0 at both plugs, 1 half way. Measured along the wire
+// from its two ends, so the ends keep to the plugs whatever the shape of the wire.
+function freedom(mesh, points) {
   const same = new Map(); // points on a seam exist several times
   const id = points.map((p) => {
     const key = p.toArray().map((x) => Math.round(x * 1e6)).join();
@@ -86,10 +79,10 @@ function freedom(mesh, points, plugs) {
     near[a].add(b);
     near[b].add(a);
   }
-  const [fromA, fromB] = plugs.map((plug) => {
-    const box = new THREE.Box3().setFromPoints(plug).expandByScalar(0.0005);
-    const way = at.map((p) => (box.containsPoint(p) ? 0 : Infinity));
-    const queue = way.flatMap((d, n) => (d === 0 ? [n] : []));
+  const along = (start) => {
+    const way = at.map(() => Infinity);
+    way[start] = 0;
+    const queue = [start];
     for (const n of queue) {
       for (const next of near[n]) {
         const d = way[n] + at[n].distanceTo(at[next]);
@@ -100,10 +93,15 @@ function freedom(mesh, points, plugs) {
       }
     }
     return way;
-  });
+  };
+  const farthest = (way) => way.reduce((best, d, n) => (d > way[best] ? n : best), 0);
+  const end = farthest(along(0));
+  const fromA = along(end);
+  const fromB = along(farthest(fromA));
   return Float32Array.from(id, (n) => {
-    const s = fromA[n] / (fromA[n] + fromB[n]);
-    return (4 * s * (1 - s)) ** 2;
+    const a = Math.max(0, fromA[n] - IN_PLUG);
+    const b = Math.max(0, fromB[n] - IN_PLUG);
+    return ((4 * a * b) / (a + b) ** 2) ** 2;
   });
 }
 
@@ -122,11 +120,10 @@ export function createCables(cables) {
     const meshes = [];
     cable.traverse((object) => { if (object.isMesh) meshes.push(object); });
     const isPlug = (mesh) => mesh.material.name === 'Enigma_Plug';
-    const plugs = splitPlugs(meshes.filter(isPlug).flatMap(scenePoints));
     for (const mesh of meshes) {
       const free = isPlug(mesh)
         ? new Float32Array(mesh.geometry.attributes.position.count)
-        : freedom(mesh, scenePoints(mesh), plugs);
+        : freedom(mesh, scenePoints(mesh));
       mesh.geometry.setAttribute('aFree', new THREE.BufferAttribute(free, 1));
       mesh.geometry.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(free.length).fill(((index * 3) % 7) / 7), 1));
       mesh.customDepthMaterial = shadow;
