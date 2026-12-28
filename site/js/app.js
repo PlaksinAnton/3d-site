@@ -1,4 +1,4 @@
-import { loadMachine, loadTable } from './model-loader.js';
+import { loadCase, loadMachine, loadTable } from './model-loader.js';
 import { pickQuality, watchQuality } from './quality.js';
 
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
@@ -78,7 +78,9 @@ async function set3DUp() {
   const renderer = new Promise((resolve) => { giveRenderer = resolve; });
   const machineFile = loadMachine({ tier: quality.tier, renderer, onProgress: showProgress });
   const tableFiles = loadTable(quality);
+  const caseFile = loadCase();
   tableFiles.catch(() => {});
+  caseFile.catch(() => {});
   machineFile.catch(() => {}); // handled below, once the viewer exists
 
   const { createViewer } = await import('./viewer.js');
@@ -101,6 +103,7 @@ async function set3DUp() {
   watch.pause(true); // until the first intro is over
 
   tableFiles.then((images) => viewer.setTable(images)).catch((error) => console.warn('No table texture:', error));
+  caseFile.then((root) => viewer.setCase(root)).then(() => performance.mark('case-ready')).catch((error) => console.warn('No case model:', error));
   machineReady = machineFile.then((root) => viewer.setMachine(root)).then(() => {
     shownBytes = 1;
     performance.mark('model-ready');

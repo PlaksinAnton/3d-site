@@ -53,7 +53,7 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 ## Behaviour to keep
 
-- The intro needs no files to start. CSS shows a small picture of the first frame, then the canvas draws the same: a plain closed case from `stand-in.js`. The lamp goes on when the model is there (or a light case model, `setCase()`), and only the real model opens.
+- The intro needs no files to start. CSS shows a small picture of the first frame, then the canvas draws the same: a plain closed case from `stand-in.js`. `enigma-case.glb` replaces it. The lamp goes on when the model is there or that light case, and only the real model opens.
 - Under the finger the view follows without any damping. The glide starts only after release (`GLIDE` in `viewer.js`).
 - The flap waits until the cables are completely gone, and they come back only when it lies flat.
 - The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.

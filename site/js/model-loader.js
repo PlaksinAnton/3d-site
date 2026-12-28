@@ -12,6 +12,14 @@ export async function loadMachine({ tier, renderer, onProgress }) {
   return parseModel(bytes, renderer, DECODERS);
 }
 
+// The closed case that stands under the lamp while the machine is still loading.
+export async function loadCase() {
+  const bytes = download(new URL('enigma-case.glb', ASSETS), 'high');
+  bytes.catch(() => {}); // it may fail before the parser is here to notice
+  const { parseModel } = await import('./model-parser.js');
+  return parseModel(bytes);
+}
+
 // Colour and relief of the table top, unpacked off the main thread.
 export function loadTable({ tier }) {
   return Promise.all([`table-${tier}.webp`, 'table-normal.webp'].map(async (name) => {

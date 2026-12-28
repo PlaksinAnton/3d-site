@@ -148,7 +148,10 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (intro.lamp || (intro.dark >= DARK_SECONDS && (model || standIn.userData.lifelike))) intro.lamp += step;
     else intro.dark += step;
     if (intro.loaded && intro.lamp >= LAMP_SECONDS) {
-      if (!intro.open) machine.setAll(true);
+      if (!intro.open) {
+        machine.setAll(true);
+        changed();
+      }
       intro.open += step;
     }
     room.setLevels(introLevels(intro));
@@ -492,6 +495,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     finishIntro() {
       machine.jumpTo(true);
       modelChanged = true;
+      changed();
       place(HOME);
       endIntro();
     },
