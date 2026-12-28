@@ -72,15 +72,15 @@ After every new build of `enigma-desktop.glb`: `npm run site` in `tools/model/` 
 
 ## The machine rebuilt after a real Enigma I (28 December 2026, 21:30)
 
-The new model has more parts, most of them under the inner cover. `first.mjs` marks the shapes of which nothing can be seen while that cover and its shield are shut (`covered`), and `machine-state.js` does not draw them until one of the two opens. 40 close views with and without them: 39 the same, one differs in 6 pixels of 810,000.
+The new model has more parts, most of them under the inner cover. `first.mjs` marks the shapes of which nothing can be seen while that cover and its shield are shut (`covered`), and `machine-state.js` does not draw them until one of the two opens. 40 close views with and without them: 37 are the same, three differ in 4 to 6 pixels of 810,000. The numbers are for the build 23c5d17.
 
 | | Model before | Rebuilt model |
 | --- | --- | --- |
-| Triangles while turning | 508,000 | 458,000 |
+| Triangles while turning | 508,000 | 472,000 |
 | Draw calls while turning | 73 | 90 |
-| Triangles while a part moves, with shadows | 884,000 | 748,000 |
-| First file of the machine | 9.0 MB | 8.4 MB |
-| Everything until the case opens, with Brotli | 12.2 MB | 11.9 MB |
+| Triangles while a part moves, with shadows | 884,000 | 776,000 |
+| First file of the machine | 9.0 MB | 8.3 MB |
+| Everything until the case opens, with Brotli | 12.2 MB | 11.8 MB |
 
 ## On a real phone (28 December 2026)
 
