@@ -25,7 +25,7 @@ const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover' };
 
 export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // turning the camera does not change shadows, moving parts do
@@ -451,7 +451,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   function setQuality({ pixelRatio, shadows, effects: showEffects }) {
-    if (pixelRatio !== undefined) renderer.setPixelRatio(Math.min(pixelRatio, 2));
+    if (pixelRatio !== undefined) renderer.setPixelRatio(Math.min(pixelRatio, 3));
     if (shadows !== undefined) {
       room.setShadows(shadows);
       renderer.shadowMap.needsUpdate = true;

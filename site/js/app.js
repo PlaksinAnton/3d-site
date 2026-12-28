@@ -1,5 +1,5 @@
 import { loadCase, loadMachine, loadTable } from './model-loader.js';
-import { pickQuality, watchQuality } from './quality.js';
+import { best, bestQuality, pickQuality, watchQuality } from './quality.js';
 
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
 const $ = (selector) => document.querySelector(selector);
@@ -70,7 +70,7 @@ function giveUp3D(error) {
 
 async function set3DUp() {
   if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL 2 is not available');
-  const quality = pickQuality();
+  const quality = best ? bestQuality() : pickQuality();
   let watch = null;
 
   // The files start downloading before the 3D code is here.
@@ -99,7 +99,7 @@ async function set3DUp() {
   window.enigma = viewer; // for the console and browser tests
   viewer.setQuality(quality);
   giveRenderer(viewer.renderer);
-  watch = watchQuality(viewer, quality);
+  watch = best ? { pause() {} } : watchQuality(viewer, quality);
   watch.pause(true); // until the first intro is over
 
   tableFiles.then((images) => viewer.setTable(images)).catch((error) => console.warn('No table texture:', error));

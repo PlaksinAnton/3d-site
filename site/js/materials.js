@@ -33,7 +33,7 @@ export function tuneMaterials(root) {
     }
     if (tuned.has(material)) return;
     tuned.add(material);
-    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 4;
+    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 16;
     if (material.name === 'Enigma_Label') sharpenLetters(material);
     else addWear(material);
   });

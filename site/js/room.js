@@ -235,7 +235,7 @@ export function createRoom(scene, renderer) {
     // Until its pictures are here the table stays black, which nobody sees in the dark.
     setTable(map, normalMap) {
       map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = normalMap.anisotropy = 8;
+      map.anisotropy = normalMap.anisotropy = 16;
       table.material.map = map;
       table.material.normalMap = normalMap;
       table.material.normalScale.setScalar(1.6);

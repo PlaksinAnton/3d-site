@@ -3,6 +3,21 @@
 // For checks on a computer: ?tier=mobile, ?density=1
 const asked = new URLSearchParams(location.search);
 
+// The owner judges the best picture first, the same on every device; speed comes after that.
+// Set to false to give each device its own files and lower the quality when frames are slow.
+// ?tier=mobile or ?tier=desktop does the same for one visit.
+const BEST = true;
+export const best = BEST && !asked.has('tier');
+
+export function bestQuality() {
+  return {
+    tier: 'desktop',
+    pixelRatio: Math.min(Number(asked.get('density')) || window.devicePixelRatio || 1, 3),
+    shadows: 'high',
+    effects: true,
+  };
+}
+
 export function pickQuality() {
   // A finger as the main pointer means a phone or a tablet, whatever the browser calls itself.
   const handheld = matchMedia('(pointer: coarse)').matches;
