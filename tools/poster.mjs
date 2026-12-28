@@ -9,9 +9,9 @@ const address = process.argv[2] ?? 'http://localhost:8080/';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 // Phone width, so the menu does not shift the picture. Square: see #stage in style.css.
 const page = await browser.newPage({ viewport: { width: 800, height: 580 } });
-await page.route('**/*.glb*', (route) => route.abort()); // only the plain box
+await page.route('**/*.glb*', () => {}); // they never arrive: only the plain box
 await page.goto(address);
-await page.waitForFunction(() => window.enigma);
+await page.waitForFunction(() => window.enigma?.renderer.domElement.height === 580);
 const picture = await page.evaluate(() => {
   window.enigma.previewIntro(0);
   const { domElement: canvas } = window.enigma.renderer;

@@ -17,11 +17,13 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/room.js` | Table, lamp, cold light from behind, reflections, blurred room, dust. |
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
 | `site/js/materials.js` | Look of the model's materials, by name. |
+| `site/js/stand-in.js` | The closed case as two plain boxes, there from the first frame. |
+| `site/js/cables.js` | Cables coming out: limp wire, then dissolving. A formula in the shader, no physics. |
 | `site/js/intro.js` | Timeline of the arrival from the dark. |
 | `site/js/perf.js` | Local performance test: one six-second turn from the home view. |
 | `site/js/model-loader.js`, `model-parser.js` | Download the GLB files and unpack them (Meshopt, KTX2). |
 | `site/js/quality.js` | Starting quality for the device; lowers it when frames stay slow. |
-| `site/assets/` | Compressed models (`enigma-mobile`, `-desktop`, `-outline`) and the picture for browsers without WebGL. |
+| `site/assets/` | Compressed models, table pictures (`tools/table.py`), first frame (`tools/poster.mjs`), picture for browsers without WebGL. |
 | `before/` | Frozen version with the full source model, for comparison only. |
 | `tools/` | Build, local server, measuring, tests. |
 | `docs/stage3-checklist.md`, `docs/performance.md` | Every point of the notes with its status; numbers before and after. |
@@ -32,7 +34,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 - Metres, Y up, front towards +Z. Root `Enigma`, raised 0.004 m. The table top is y = 0.
 - `machine-state.js` needs `Case_Lid`, `Case_Flap`, `Cover`, `Cable_1`..`Cable_6`, `Rotor_Left`, `Rotor_Middle`, `Rotor_Right`.
 - Closed is rotation.x = 0. Open is -105° (`Case_Lid`), 90° (`Case_Flap`), -100° (`Cover`). A rotor step is 2π/26.
-- Cable materials must not be shared with parts that stay visible: they fade out before the flap closes.
+- Cable materials are used only by the cables: `cables.js` adds the bending and dissolving to them.
 - Order of movement: the cover waits for the lid, the lid waits for the cover, the flap waits for the cables.
 - Camera target (0, 0.15, 0.01). It never goes below the table.
 
@@ -51,7 +53,9 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 ## Behaviour to keep
 
-- `app.js` passes the promise of the model to `playIntro({ loaded })`: the walk in the dark lasts until it resolves, then the lamp goes on.
+- The intro needs no files to start. CSS shows a small picture of the first frame, then the canvas draws the same: a plain closed case from `stand-in.js`. The lamp goes on when the model is there (or a light case model, `setCase()`), and only the real model opens.
+- Under the finger the view follows without any damping. The glide starts only after release (`GLIDE` in `viewer.js`).
+- The flap waits until the cables are completely gone, and they come back only when it lies flat.
 - The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
 - Taps and hidden points are tested against simple boxes (`hit-areas.js`), never against the model's triangles.
 - After a lost graphics context the reflections and shadows are rendered again (`webglcontextrestored` in `viewer.js`).

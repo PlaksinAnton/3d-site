@@ -12,6 +12,14 @@ export async function loadMachine({ tier, renderer, onProgress }) {
   return parseModel(bytes, renderer, DECODERS);
 }
 
+// Colour and relief of the table top, unpacked off the main thread.
+export function loadTable({ tier }) {
+  return Promise.all([`table-${tier}.webp`, 'table-normal.webp'].map(async (name) => {
+    const bytes = await download(new URL(name, ASSETS), 'high');
+    return createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { imageOrientation: 'flipY', colorSpaceConversion: 'none' });
+  }));
+}
+
 async function download(url, priority, onProgress) {
   const response = await fetch(url, { priority });
   if (!response.ok) throw new Error(`${url.pathname}: ${response.status}`);

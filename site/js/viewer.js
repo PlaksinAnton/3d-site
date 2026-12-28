@@ -397,6 +397,21 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     }
   }
 
+  async function setTable(images) {
+    const textures = images.map((image) => {
+      const texture = new THREE.Texture(image);
+      texture.flipY = false; // already turned while decoding
+      texture.needsUpdate = true;
+      return texture;
+    });
+    for (const texture of textures) {
+      renderer.initTexture(texture);
+      await nextFrame();
+    }
+    room.setTable(...textures);
+    invalidate();
+  }
+
   // A light model of the closed case, good enough to be seen under the lamp.
   async function setCase(root) {
     tuneMaterials(root);
@@ -446,6 +461,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     playIntro,
     skipIntro,
     setCase,
+    setTable,
     setMachine,
     setQuality,
     // Shows one frozen moment of the intro, for tuning it.

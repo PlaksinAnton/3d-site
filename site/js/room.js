@@ -25,39 +25,26 @@ function contactShadow() {
   });
 }
 
+const TABLE = [1.7, 0.045, 1.15]; // metres
+const TABLE_TINT = 0x6c665f; // darkens the raw wood
+
 function createTable() {
-  const random = seeded(11);
-  const map = texture(1024, 1024, (ctx, w, h) => {
-    const planks = 7;
-    for (let p = 0; p < planks; p++) {
-      const y = (p * h) / planks;
-      const tone = 44 + random() * 16;
-      ctx.fillStyle = `rgb(${tone + 6}, ${tone - 7}, ${tone - 20})`;
-      ctx.fillRect(0, y, w, h / planks);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, y, w, h / planks);
-      ctx.clip();
-      for (let i = 0; i < 90; i++) {
-        const gy = y + random() * (h / planks);
-        ctx.strokeStyle = random() > 0.35 ? 'rgba(16,8,3,.2)' : 'rgba(150,104,62,.07)';
-        ctx.lineWidth = 0.5 + random() * 2.2;
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.bezierCurveTo(w * 0.3, gy + random() * 14 - 7, w * 0.7, gy + random() * 14 - 7, w, gy);
-        ctx.stroke();
-      }
-      ctx.restore();
-      ctx.fillStyle = 'rgba(6,3,1,.9)';
-      ctx.fillRect(0, y, w, 4);
-    }
-  });
-  map.anisotropy = 8;
-  const table = new THREE.Mesh(
-    new THREE.BoxGeometry(1.7, 0.045, 1.15),
-    // Old dry planks: next to no shine, or the whole top glows like plastic in low light.
-    new THREE.MeshPhysicalMaterial({ map, bumpMap: map, bumpScale: 1.2, roughness: 0.9, specularIntensity: 0.15 }),
-  );
+  // One picture for the whole top. The edges show a strip of it in the same scale.
+  const geometry = new THREE.BoxGeometry(...TABLE);
+  const { uv, normal } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    if (normal.getY(i) === 0) uv.setY(i, uv.getY(i) * (TABLE[1] / TABLE[2]));
+  }
+  // Old dry planks. Nearly no shine, or in low light the whole top glows like a sheet of
+  // plastic. Only the pale, worn fibres are a little smoother.
+  const material = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 1, specularIntensity: 0.35 });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      #ifdef USE_MAP
+        roughnessFactor = mix(1.0, 0.55, smoothstep(0.25, 0.6, dot(sampledDiffuseColor.rgb, vec3(0.4, 0.5, 0.1))));
+      #endif`);
+  };
+  const table = new THREE.Mesh(geometry, material);
   table.name = 'Table';
   table.position.set(0, -0.0225, 0.02);
   table.receiveShadow = true;
@@ -210,7 +197,8 @@ export function createRoom(scene, renderer) {
 
   const backdrop = createBackdrop();
   const dust = createDust();
-  scene.add(createTable(), lamp, lamp.target, back, backSide, backdrop, dust);
+  const table = createTable();
+  scene.add(table, lamp, lamp.target, back, backSide, backdrop, dust);
 
   let roomLevel = 0;
   let fill = 0;
@@ -241,6 +229,16 @@ export function createRoom(scene, renderer) {
     setFill(level) {
       fill = level;
       showFill();
+    },
+    // Until its pictures are here the table stays black, which nobody sees in the dark.
+    setTable(map, normalMap) {
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = normalMap.anisotropy = 8;
+      table.material.map = map;
+      table.material.normalMap = normalMap;
+      table.material.normalScale.setScalar(1.6);
+      table.material.color.set(TABLE_TINT);
+      table.material.needsUpdate = true;
     },
     setEffects(on) { dust.visible = on; },
     // The reflections exist only on the graphics card and are lost with its context.
