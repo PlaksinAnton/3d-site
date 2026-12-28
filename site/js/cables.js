@@ -58,17 +58,52 @@ function bend(material, uGone) {
   return material;
 }
 
-// Where the wire leaves each of the two plugs, in scene coordinates.
-function wireEnds(plugs) {
-  const far = (from) => plugs.reduce((best, p) => (p.distanceToSquared(from) > best.distanceToSquared(from) ? p : best));
-  const a = far(plugs[0]);
+// The points of the two plugs, one list for each.
+function splitPlugs(points) {
+  const far = (from) => points.reduce((best, p) => (p.distanceToSquared(from) > best.distanceToSquared(from) ? p : best));
+  const a = far(points[0]);
   const b = far(a);
-  return [a, b].map((seed, i) => {
-    const other = i ? a : b;
-    const own = plugs.filter((p) => p.distanceToSquared(seed) < p.distanceToSquared(other));
-    const front = Math.max(...own.map((p) => p.z));
-    const tip = own.filter((p) => p.z > front - 0.004);
-    return tip.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(tip.length);
+  const first = (p) => p.distanceToSquared(a) < p.distanceToSquared(b);
+  return [points.filter(first), points.filter((p) => !first(p))];
+}
+
+// How freely each point of a wire hangs: 0 at both plugs, 1 half way. Measured along the wire,
+// from where it comes out of the plug, so its ends keep to the plugs whatever its shape.
+function freedom(mesh, points, plugs) {
+  const same = new Map(); // points on a seam exist several times
+  const id = points.map((p) => {
+    const key = p.toArray().map((x) => Math.round(x * 1e6)).join();
+    if (!same.has(key)) same.set(key, same.size);
+    return same.get(key);
+  });
+  const at = [];
+  id.forEach((n, i) => { at[n] = points[i]; });
+  const near = at.map(() => new Set());
+  const index = mesh.geometry.index.array;
+  for (let i = 0; i < index.length; i++) {
+    const a = id[index[i]];
+    const b = id[index[i % 3 === 2 ? i - 2 : i + 1]];
+    near[a].add(b);
+    near[b].add(a);
+  }
+  const [fromA, fromB] = plugs.map((plug) => {
+    const box = new THREE.Box3().setFromPoints(plug).expandByScalar(0.0005);
+    const way = at.map((p) => (box.containsPoint(p) ? 0 : Infinity));
+    const queue = way.flatMap((d, n) => (d === 0 ? [n] : []));
+    for (const n of queue) {
+      for (const next of near[n]) {
+        const d = way[n] + at[n].distanceTo(at[next]);
+        if (d < way[next] - 1e-7) {
+          way[next] = d;
+          queue.push(next);
+        }
+      }
+    }
+    return way;
+  });
+  return Float32Array.from(id, (n) => {
+    const s = fromA[n] / (fromA[n] + fromB[n]);
+    return (4 * s * (1 - s)) ** 2;
   });
 }
 
@@ -87,14 +122,11 @@ export function createCables(cables) {
     const meshes = [];
     cable.traverse((object) => { if (object.isMesh) meshes.push(object); });
     const isPlug = (mesh) => mesh.material.name === 'Enigma_Plug';
-    const [a, b] = wireEnds(meshes.filter(isPlug).flatMap(scenePoints));
+    const plugs = splitPlugs(meshes.filter(isPlug).flatMap(scenePoints));
     for (const mesh of meshes) {
       const free = isPlug(mesh)
         ? new Float32Array(mesh.geometry.attributes.position.count)
-        : Float32Array.from(scenePoints(mesh), (p) => {
-          const s = p.distanceTo(a) / (p.distanceTo(a) + p.distanceTo(b));
-          return Math.max(0, (4 * s * (1 - s) - 0.1) / 0.9);
-        });
+        : freedom(mesh, scenePoints(mesh), plugs);
       mesh.geometry.setAttribute('aFree', new THREE.BufferAttribute(free, 1));
       mesh.geometry.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(free.length).fill(((index * 3) % 7) / 7), 1));
       mesh.customDepthMaterial = shadow;
