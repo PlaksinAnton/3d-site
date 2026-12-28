@@ -3,7 +3,7 @@
 
 const DEG = Math.PI / 180;
 const NOTCHES = 26;
-const LEVER_SWING = 4.7 * DEG; // the crest of a wheel pushes the lever back this far
+const LEVER_SWING = 5.5 * DEG; // the crest of a wheel pushes the lever back this far
 const ROLLS = 49 / 3.6; // radius of the wheel by radius of the roller
 
 // Nodes Detent_Left, Detent_Middle, Detent_Right turn on their shaft and hold Roller_*, which turns
@@ -12,7 +12,8 @@ export function createDetent(root, side) {
   const lever = root.getObjectByName(`Detent_${side}`);
   const roller = root.getObjectByName(`Roller_${side}`);
   return (angle) => {
-    if (lever) lever.rotation.x = (-LEVER_SWING * (1 - Math.cos(angle * NOTCHES))) / 2;
+    // Close to leverSwing() in tools/model/stepping.mjs, which follows the real edge of the wheel.
+    if (lever) lever.rotation.x = -LEVER_SWING * ((1 - Math.cos(angle * NOTCHES)) / 2) ** 0.7;
     if (roller) roller.rotation.x = -angle * ROLLS;
   };
 }

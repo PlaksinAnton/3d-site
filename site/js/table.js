@@ -175,7 +175,7 @@ function contact(width, depth) {
   const scale = 1000; // pixels per metre
   const canvas = Object.assign(document.createElement('canvas'), { width: (width + 2 * margin) * scale, height: (depth + 2 * margin) * scale });
   const ctx = canvas.getContext('2d');
-  for (const [blur, alpha] of [[90, 0.6], [26, 0.65], [7, 0.95]]) {
+  for (const [blur, alpha] of [[90, 0.6], [26, 0.65], [5, 0.8]]) {
     ctx.shadowColor = `rgba(0,0,0,${alpha})`;
     ctx.shadowBlur = blur;
     ctx.fillRect(margin * scale, margin * scale, width * scale, depth * scale);
@@ -223,9 +223,9 @@ export function createTable() {
   const top = new THREE.Mesh(createGeometry(), material);
   top.name = 'Table';
   top.castShadow = top.receiveShadow = true;
-  const underCase = contact(0.28, 0.336);
-  underCase.position.z = -0.002;
-  const underFlap = contact(0.28, 0.099);
+  const underCase = contact(0.274, 0.325);
+  underCase.position.z = -0.0045; // the closed front hangs a little above the table, ahead of the case
+  const underFlap = contact(0.274, 0.093);
   underFlap.position.z = 0.2105;
   underFlap.visible = false;
   const floor = createFloor();
