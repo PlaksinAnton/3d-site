@@ -27,6 +27,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/stand-in.js` | The closed case as two plain boxes, there from the first frame. |
 | `site/js/cables.js` | Cables coming out: limp wire, then dissolving. A formula in the shader, no physics. |
 | `site/js/intro.js` | Timeline of the arrival from the dark. |
+| `site/js/mechanism.js` | Moving drawing of the stepping mechanism on the page “How it’s built”. |
 | `site/js/perf.js` | Local performance test: one six-second turn from the home view. |
 | `site/js/model-loader.js`, `model-parser.js` | Download the GLB files and unpack them (Meshopt, KTX2). |
 | `site/js/quality.js` | Starting quality for the device; lowers it when frames stay slow. |
@@ -63,6 +64,12 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 ## Look
 
 Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text: Golos Text. Large areas are near black and neutral. Brown belongs to the wood, amber marks what can be pressed and the current page.
+
+## Page “How it’s built”
+
+- The pictures and the numbers on them come from the model: `node tools/part-pictures.mjs`. Run it after every change of the model (about a minute; one picture: `node tools/part-pictures.mjs rotor`). Cameras and places of the numbers are in `tools/part-pictures.data.mjs`.
+- When a part marked “Simplified” is corrected, change its label and text in `site/index.html`.
+- An address can name a group of parts: `#how-its-built/rotors`.
 
 ## Behaviour to keep
 

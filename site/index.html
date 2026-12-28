@@ -10,7 +10,7 @@
 <link rel="preload" href="fonts/cutive-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
-<noscript><style>#stage, #skip-button, .bar, .tools, .parts button { display: none !important; } .fallback { display: grid !important; } [data-view][hidden] { display: block !important; }</style></noscript>
+<noscript><style>#stage, #skip-button, .bar, .tools, .group button { display: none !important; } .fallback { display: grid !important; } [data-view][hidden] { display: block !important; }</style></noscript>
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
 <body data-page="machine">
@@ -62,15 +62,188 @@
     </aside>
   </section>
 
-  <article data-view="how-its-built" hidden>
+  <article data-view="how-its-built" class="wide" hidden>
     <h1 tabindex="-1">How it’s built</h1>
-    <p class="lead">Enigma I is a battery-powered box with a keyboard, a set of lamps and a maze of wiring that changes with every key press. The German Army introduced it in 1930.<a class="ref" href="#sources">Crypto Museum</a></p>
-    <ul class="parts">
-      <li><div><h2>Case</h2><p>Most often oak, with a carrying handle. A flap at the front covers the plugboard and was closed in use.</p></div><button type="button" data-show="flap">Show the front</button></li>
-      <li><div><h2>Keyboard and lamps</h2><p>26 keys and 26 lamps, both in the same three rows. Press a key and the lamp of another letter lights up.</p></div><button type="button" data-show="lid">Show the keys</button></li>
-      <li><div><h2>Rotors</h2><p>Three wired wheels, chosen from a set of five from December 1938. A fixed reflector at the end sends the current back through them.</p></div><button type="button" data-show="rotors">Show the rotors</button></li>
-      <li><div><h2>Plugboard</h2><p>Cables on the front swap letters in pairs. Ten cables was the usual number. The model here carries six.</p></div><button type="button" data-show="flap">Show the plugs</button></li>
-    </ul>
+    <p class="lead">What every part of an Enigma I is for, from the oak case to the brass contacts.<a class="ref" href="#sources">Crypto Museum</a></p>
+    <p class="legend">The model follows one real machine, number A13852 from 1942. We compared it with photographs part by part. <span class="same">Matches</span> means that shape and place agree with them. <span class="less">Simplified</span> means that something differs, and the text says what.</p>
+    <nav class="jump" aria-label="Groups of parts"><a href="#how-its-built/case">Case</a><a href="#how-its-built/lid">Inside the lid</a><a href="#how-its-built/plugboard">Plugboard</a><a href="#how-its-built/keyboard">Keyboard</a><a href="#how-its-built/cover">Inner cover</a><a href="#how-its-built/lamps">Lamps</a><a href="#how-its-built/rotors">Rotors</a><a href="#how-its-built/stepping">Stepping mechanism</a><a href="#how-its-built/power">Power and wiring</a></nav>
+
+    <section class="group" id="how-its-built/case">
+      <header><h2 tabindex="-1">Case</h2></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/case.webp" width="1200" height="900" loading="lazy" alt="The closed oak case from the front, a round lock plate in the middle"><span class="marks" aria-hidden="true"><span data-mark="case-box" style="left:63.5%;top:76.4%">1</span><span data-mark="case-lock" style="left:26.9%;top:56.9%">2</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Box <span class="same">Matches</span></h3><p>Protects the machine and keeps it together with its spares. The machine is bolted to the bottom.</p><p class="made">Oak, corners joined with straight fingers, veneer on the top and bottom.</p></li>
+          <li><h3>Lock <span class="same">Matches</span></h3><p>Holds the lid and the front flap shut together.</p><p class="made">A flat nickel plate let into the wood, with a round hollow for the thumb.</p></li>
+        </ol>
+      </div>
+      <div class="view">
+        <figure><div><img src="assets/parts/back.webp" width="1200" height="900" loading="lazy" alt="The back of the case with its leather strap and a long hinge"><span class="marks" aria-hidden="true"><span data-mark="back-handle" style="left:30.4%;top:53.5%">3</span><span data-mark="back-hinge" style="left:24.1%;top:42.1%">4</span><span data-mark="back-plate" style="left:45.7%;top:67.6%">5</span></span></div></figure>
+        <ol start="3" style="counter-reset: part 2">
+          <li><h3>Strap <span class="same">Matches</span></h3><p>For carrying the case.</p><p class="made">Leather. The ends run through steel loops and stick out behind them. Some cases had metal or canvas handles.</p></li>
+          <li><h3>Lid hinge <span class="same">Matches</span></h3><p>The lid swings back on it.</p><p class="made">One hinge across the whole width. Outside it shows as a thin line.</p></li>
+          <li><h3>Number plate <span class="less">Simplified</span></h3><p>Shows which machine belongs in the case.</p><p class="made">A small metal plate under the strap. <b>In this model:</b> the plate is blank. The museum hides the number in its photographs, and we did not invent one.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/lid">
+      <header><h2 tabindex="-1">Inside the lid</h2><p>Spares and instructions travel with the machine.</p><button type="button" data-show="lid">Show the lid</button></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/lid.webp" width="1200" height="900" loading="lazy" alt="The open lid: a row of spare lamps, a green filter, printed instructions and two spare cables"><span class="marks" aria-hidden="true"><span data-mark="lid-lamps" style="left:32.7%;top:12.6%">1</span><span data-mark="lid-filter" style="left:61.9%;top:27.1%">2</span><span data-mark="lid-memo" style="left:36.1%;top:42.3%">3</span><span data-mark="lid-cables" style="left:50.5%;top:80.3%">4</span><span data-mark="lid-stays" style="left:20.4%;top:87.8%">5</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Spare lamps <span class="same">Matches</span></h3><p>A burnt-out lamp is replaced on the spot.</p><p class="made">A metal strip set at 45°, with the box of the lock in the middle.</p></li>
+          <li><h3>Green filter <span class="same">Matches</span></h3><p>Goes over the letter windows in bright light, so the glowing letter stands out.</p><p class="made">A dark green sheet held by two round spring clips.</p></li>
+          <li><h3>Instructions <span class="same">Matches</span></h3><p>Tell the operator how to clean the contacts and what to check when no lamp lights up.</p><p class="made">Eight points in German. The table below turns letters into numbers: A is 01, Z is 26.</p></li>
+          <li><h3>Spare cables <span class="same">Matches</span></h3><p>Two extra cables for the plugboard.</p><p class="made">The plugs sit in black blocks at the sides, clips hold the cords.</p></li>
+          <li><h3>Lid stays <span class="same">Matches</span></h3><p>Keep the open lid from falling back.</p><p class="made">Two steel bars on each side that fold at a joint.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/plugboard">
+      <header><h2 tabindex="-1">Plugboard</h2><p>It swaps letters in pairs, before the rotors and again after them. Only military machines had one.</p><button type="button" data-show="flap">Show the plugboard</button></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/plugboard.webp" width="1200" height="900" loading="lazy" alt="The front of the machine with its flap down and six cables in the plugboard"><span class="marks" aria-hidden="true"><span data-mark="plugboard-flap" style="left:26.8%;top:67.8%">1</span><span data-mark="plugboard-sockets" style="left:45.8%;top:40.0%">2</span><span data-mark="plugboard-plugs" style="left:57.3%;top:38.3%">3</span><span data-mark="plugboard-cables" style="left:48.4%;top:64.5%">4</span><span data-mark="plugboard-test" style="left:83.6%;top:44.5%">5</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Front flap <span class="same">Matches</span></h3><p>Closed during use, so that every plug stays fully in. With a loose plug three lamps could light at once.</p><p class="made">An oak board on a long hinge. Two steel corners grip the sides of the case.</p></li>
+          <li><h3>Sockets <span class="same">Matches</span></h3><p>One pair of holes for each letter. Without a plug a sprung bar behind them joins the two holes, and the letter passes unchanged.</p><p class="made">26 nickel pairs with a large letter above each.</p></li>
+          <li><h3>Plugs <span class="same">Matches</span></h3><p>A cable from A to Z turns every A into Z and every Z into A.</p><p class="made">Smooth black bakelite with one thick and one thin pin, so a plug cannot go in upside down.</p></li>
+          <li><h3>Cables <span class="less">Simplified</span></h3><p>Two wires that cross over: the thick pin at one end leads to the thin pin at the other.</p><p class="made">Dark braided cord. <b>In this model:</b> six cables, as in the first years. Later ten were in use.</p></li>
+          <li><h3>Cable test <span class="same">Matches</span></h3><p>Hold one plug to the left test socket and the other to the right one. If the wire is whole, a test lamp lights up.</p><p class="made">A single socket with a red dot at each end of the middle row.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/keyboard">
+      <header><h2 tabindex="-1">Keyboard</h2><button type="button" data-show="lid">Show the keys</button></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/keyboard.webp" width="1200" height="900" loading="lazy" alt="Round keys in three stepped rows below the letter windows"><span class="marks" aria-hidden="true"><span data-mark="keyboard-keys" style="left:36.4%;top:40.5%">1</span><span data-mark="keyboard-plate" style="left:20.8%;top:58.4%">2</span><span data-mark="keyboard-number" style="left:60.0%;top:65.9%">3</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Keys <span class="same">Matches</span></h3><p>A press first turns the rotors and then lets the current through.</p><p class="made">26 keys in the order QWERTZ: a nickel rim, a white letter on black, a clear cover.</p></li>
+          <li><h3>Stepped plate <span class="same">Matches</span></h3><p>Carries the keys.</p><p class="made">Cast metal in three soft steps, each row higher than the one before it.</p></li>
+          <li><h3>Name plate <span class="less">Simplified</span></h3><p>Gives the serial number, the maker and the year. “jla” stands for Heimsoeth & Rinke in Berlin, “42” for 1942.</p><p class="made">A grey plate in front of the lowest row. <b>In this model:</b> the serial number is left out.</p></li>
+        </ol>
+      </div>
+      <div class="view">
+        <figure><div><img src="assets/parts/contacts.webp" width="1200" height="900" loading="lazy" alt="The keyboard without its case, seen from the right: springs, a plate, brass contacts and a black frame"><span class="marks" aria-hidden="true"><span data-mark="contacts-springs" style="left:46.4%;top:41.3%">4</span><span data-mark="contacts-guide" style="left:39.6%;top:50.1%">5</span><span data-mark="contacts-contacts" style="left:61.2%;top:65.8%">6</span><span data-mark="contacts-frame" style="left:32.7%;top:79.1%">7</span></span></div></figure>
+        <ol start="4" style="counter-reset: part 3">
+          <li><h3>Springs <span class="same">Matches</span></h3><p>Push each key back up.</p><p class="made">One long spring on each stem.</p></li>
+          <li><h3>Guide plate <span class="same">Matches</span></h3><p>Keeps the stems upright.</p><p class="made">One plate with a hole for each of the 26 keys.</p></li>
+          <li><h3>Key contacts <span class="same">Matches</span></h3><p>At rest a key is joined to its own lamp. Pressed, it lets go of the lamp and takes current from the battery instead.</p><p class="made">Three brass strips for each key, on brown blocks.</p></li>
+          <li><h3>Frame <span class="same">Matches</span></h3><p>Every key pushes it down. It rocks on two bolts, and its far end lifts the pawls that turn the rotors.</p><p class="made">A black cast grid under the whole keyboard.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/cover">
+      <header><h2 tabindex="-1">Inner cover</h2><p>It covers the rotors, the lamps and the battery. Only what the operator needs looks out.</p><button type="button" data-show="shield">Lift the rotor shield</button></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/cover.webp" width="1200" height="900" loading="lazy" alt="The black inner cover from above with number windows, letter windows and a switch"><span class="marks" aria-hidden="true"><span data-mark="cover-sheet" style="left:24.9%;top:21.7%">1</span><span data-mark="cover-shield" style="left:30.7%;top:43.6%">2</span><span data-mark="cover-windows" style="left:44.8%;top:40.3%">3</span><span data-mark="cover-letters" style="left:40.1%;top:69.5%">4</span><span data-mark="cover-screws" style="left:85.8%;top:78.6%">5</span><span data-mark="cover-clips" style="left:11.4%;top:61.8%">6</span><span data-mark="cover-switch" style="left:69.9%;top:44.5%">7</span><span data-mark="cover-nuts" style="left:86.2%;top:47.9%">8</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Cover <span class="same">Matches</span></h3><p>Opened to change the rotors, a lamp or the battery.</p><p class="made">One metal sheet with bent edges on a long hinge.</p></li>
+          <li><h3>Rotor shield <span class="same">Matches</span></h3><p>Keeps hands off the thumbwheels.</p><p class="made">A small door of its own with a hump over each wheel and two round spring clips.</p></li>
+          <li><h3>Number windows <span class="same">Matches</span></h3><p>Show the position of each rotor. The three numbers are the starting point of a message.</p><p class="made">Thin metal frames, each held by two screws.</p></li>
+          <li><h3>Letter windows <span class="same">Matches</span></h3><p>A lamp shines through the film below, and the operator writes down the letter.</p><p class="made">26 round holes. A black mask under the film gives every lamp its own collar, so the light stays under one letter.</p></li>
+          <li><h3>Cover screws <span class="same">Matches</span></h3><p>Hold the cover shut.</p><p class="made">Two nickel screws with a red ring on top.</p></li>
+          <li><h3>Filter clips <span class="same">Matches</span></h3><p>Hold the green filter over the letters.</p><p class="made">A round spring clip at each end of the middle row.</p></li>
+          <li><h3>Power switch <span class="same">Matches</span></h3><p>Bright, dim, off, or current from outside: hell, dkl., aus, Sammler 4V.</p><p class="made">A black pointer on a nickel arc.</p></li>
+          <li><h3>Terminals <span class="same">Matches</span></h3><p>Connect an outside 4-volt battery.</p><p class="made">Two knurled nickel nuts.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/lamps">
+      <header><h2 tabindex="-1">Lamps</h2><button type="button" data-show="cover">Lift the cover</button></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/lamps.webp" width="1200" height="900" loading="lazy" alt="Under the raised cover: three rows of small lamps in front of the rotors"><span class="marks" aria-hidden="true"><span data-mark="lamps-bulbs" style="left:45.4%;top:46.5%">1</span><span data-mark="lamps-box" style="left:74.1%;top:56.7%">2</span><span data-mark="lamps-cable" style="left:9.3%;top:49.2%">3</span><span data-mark="lamps-lamp" style="left:90.7%;top:49.2%">4</span><span data-mark="lamps-posts" style="left:5.4%;top:59.9%">5</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Lamps <span class="same">Matches</span></h3><p>One lights up for as long as a key is held down. It shows the encrypted letter.</p><p class="made">26 small bulbs with flat tops. Ordinary round ones would damage the film with the letters.</p></li>
+          <li><h3>Lamp box <span class="same">Matches</span></h3><p>Holds the lamps.</p><p class="made">Grey metal with side walls. Earlier machines had a red-brown one.</p></li>
+          <li><h3>Kabelprüfung <span class="same">Matches</span></h3><p>The lamp for the cable test at the plugboard.</p><p class="made">An extra lamp at the left end of the middle row.</p></li>
+          <li><h3>Lampenprüfung <span class="same">Matches</span></h3><p>Press a bulb into this socket to see whether it still works.</p><p class="made">An empty socket at the right end.</p></li>
+          <li><h3>Posts <span class="same">Matches</span></h3><p>The two cover screws go into them.</p><p class="made">Two threaded steel tubes.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/rotors">
+      <header><h2 tabindex="-1">Rotors</h2><p>They change the wiring with every letter. Behind them the current turns round and comes back a different way.</p><button type="button" data-show="rotors">Show the rotors</button></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/drum.webp" width="1200" height="900" loading="lazy" alt="Three rotors between a metal reflector on the left and a black entry disc on the right"><span class="marks" aria-hidden="true"><span data-mark="drum-rotors" style="left:45.7%;top:52.9%">1</span><span data-mark="drum-disc" style="left:71.5%;top:54.9%">2</span><span data-mark="drum-reflector" style="left:14.1%;top:45.4%">3</span><span data-mark="drum-label" style="left:87.9%;top:21.5%">4</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Three rotors <span class="less">Simplified</span></h3><p>Each one swaps all 26 letters by its own wiring. From December 1938 the three were picked from a set of five.</p><p class="made">They sit on one thin steel axle and come out together. <b>In this model:</b> the rotors stand about 10 mm too far apart. In the real machine they almost touch.</p></li>
+          <li><h3>Entry disc <span class="same">Matches</span></h3><p>Joins the fixed wires to the turning right rotor.</p><p class="made">A black bakelite drum with 26 flat contacts. It does not turn.</p></li>
+          <li><h3>Reflector <span class="same">Matches</span></h3><p>Sends the current back through the rotors by another path. That is why the same settings encrypt and decrypt.</p><p class="made">A metal drum with a red B, for its wiring. It does not turn.</p></li>
+          <li><h3>Lamp label <span class="same">Matches</span></h3><p>Warns whoever changes a lamp: only bulbs 12 mm across.</p><p class="made">A white label with red letters on the inside of the cover.</p></li>
+        </ol>
+      </div>
+      <div class="view">
+        <figure><div><img src="assets/parts/lever.webp" width="1200" height="900" loading="lazy" alt="The left end of the rotors: the reflector and a lever with a round knob"><span class="marks" aria-hidden="true"><span data-mark="lever-lever" style="left:30.6%;top:37.0%">5</span></span></div></figure>
+        <ol start="5" style="counter-reset: part 4">
+          <li><h3>Release lever <span class="less">Simplified</span></h3><p>Pull it forward and the reflector moves aside, so the rotors can be lifted out.</p><p class="made">A steel lever with a small ball at its end. <b>In this model:</b> it does not move yet.</p></li>
+        </ol>
+      </div>
+      <div class="view">
+        <figure><div><img src="assets/parts/rotor.webp" width="1200" height="900" loading="lazy" alt="Two rotors out of the machine. The left one shows flat contacts, the right one pins and black teeth"><span class="marks" aria-hidden="true"><span data-mark="rotor-ring" style="left:31.6%;top:51.3%">6</span><span data-mark="rotor-catch" style="left:31.1%;top:29.3%">7</span><span data-mark="rotor-wheel" style="left:26.2%;top:13.4%">8</span><span data-mark="rotor-plates" style="left:10.9%;top:36.3%">9</span><span data-mark="rotor-notch" style="left:24.8%;top:67.4%">10</span><span data-mark="rotor-pins" style="left:80.3%;top:52.6%">11</span><span data-mark="rotor-ratchet" style="left:75.6%;top:69.8%">12</span><span data-mark="rotor-number" style="left:83.4%;top:40.3%">13</span></span></div></figure>
+        <ol start="6" style="counter-reset: part 5">
+          <li><h3>Number ring <span class="same">Matches</span></h3><p>Shows the position. The ring can be turned against the wiring inside, and that setting is part of the key.</p><p class="made">26 numbers engraved in metal, one for each letter.</p></li>
+          <li><h3>Ring catch <span class="same">Matches</span></h3><p>Lift it to turn the ring. It locks the ring again when released.</p><p class="made">A flat spring marked with a red triangle.</p></li>
+          <li><h3>Thumbwheel <span class="same">Matches</span></h3><p>The operator turns the rotor by it. Its hollows also hold the rotor in place.</p><p class="made">Aluminium, with 26 wide hollows and narrow crests.</p></li>
+          <li><h3>Flat contacts <span class="same">Matches</span></h3><p>Pass the current on to the next rotor.</p><p class="made">26 brass plates on the left side.</p></li>
+          <li><h3>Notch <span class="same">Matches</span></h3><p>When it reaches the pawl, the next rotor to the left moves one step too.</p><p class="made">One slanted cut in the rim. Each rotor has it at a different letter.</p></li>
+          <li><h3>Pins <span class="same">Matches</span></h3><p>Press against the flat contacts of the neighbour, so that the current gets across.</p><p class="made">26 sprung brass pins on the right side.</p></li>
+          <li><h3>Ratchet <span class="same">Matches</span></h3><p>A pawl pushes against its teeth and turns the rotor.</p><p class="made">26 slanted teeth.</p></li>
+          <li><h3>Rotor number <span class="same">Matches</span></h3><p>Tells the rotors apart, since each has different wiring.</p><p class="made">A Roman numeral on the right side. Dots on the drum seem to repeat it: one for I, two for II, three for III.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/stepping">
+      <header><h2 tabindex="-1">Stepping mechanism</h2><p>It moves the rotors before the lamp lights up, so every letter meets new wiring.</p></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/stepping.webp" width="1200" height="900" loading="lazy" alt="The mechanism behind the rotors, seen from the back without the case: rods, springs, three levers and three red rollers"><span class="marks" aria-hidden="true"><span data-mark="stepping-frame" style="left:81.9%;top:52.0%">1</span><span data-mark="stepping-pawls" style="left:28.6%;top:59.3%">2</span><span data-mark="stepping-comb" style="left:47.5%;top:40.6%">3</span><span data-mark="stepping-rollers" style="left:62.0%;top:33.5%">4</span><span data-mark="stepping-shaft" style="left:82.7%;top:34.2%">5</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Arms of the frame <span class="same">Matches</span></h3><p>Carry the movement of the keys to the back.</p><p class="made">Two steel arms along the floor. The shaft with the pawls sits at their ends.</p></li>
+          <li><h3>Pawls <span class="same">Matches</span></h3><p>Try to turn the rotors at every key press. The one for the right rotor always succeeds. The other two find a tooth only when the notch beside them lines up.</p><p class="made">Three sprung levers. The right one is narrow, the others are twice as wide.</p></li>
+          <li><h3>Stop <span class="same">Matches</span></h3><p>Stops the pawls, so that a rotor moves one step and no further.</p><p class="made">A black casting with three teeth.</p></li>
+          <li><h3>Rollers <span class="same">Matches</span></h3><p>Drop into a hollow of the thumbwheel and hold the rotor exactly on a letter. Otherwise the contacts would not meet.</p><p class="made">Red-brown rollers on sprung steel levers.</p></li>
+          <li><h3>Upper rod <span class="less">Simplified</span></h3><p>Pulls the rollers back when the rotors are released.</p><p class="made">A steel rod on two grey arms. <b>In this model:</b> it is not linked to the release lever.</p></li>
+        </ol>
+      </div>
+      <div class="mechanism">
+        <svg viewBox="-205 -95 352 195" role="img" aria-label="Diagram: a key pushes the frame down, the frame lifts a pawl, the pawl turns the rotor and a roller holds it">
+        <line x1="-205" x2="147" y1="70" y2="70" stroke="#6d675f" stroke-width="3"/>
+        <g data-part="key"><rect x="-166" y="-40" width="4" height="75" fill="#b9b4ab"/><rect x="-175" y="-46" width="22" height="7" rx="2" fill="#e8e4dc"/></g>
+        <path d="M-70 70v-28h20v28z" fill="#6d675f"/>
+        <g data-part="frame"><path d="M-185 35H62v7H-185z" fill="#7b5a3a"/></g><circle cx="-60" cy="38" r="3.5" fill="#f1eee9"/>
+        <g data-part="rotor"><path data-part="wheel" fill="#8f8b85"/><path data-part="teeth" fill="#111"/><circle r="6" fill="#c9a05a"/><circle cy="-29" r="3" fill="#e2483f"/></g>
+        <rect x="21" y="56" width="16" height="14" rx="2" fill="#6d675f"/>
+        <g data-part="pawl"><path d="M-5 0-17-29-13-36-17-40l1-3 11 6L5 0-10 23l-14 9-2-4 13-9z" fill="#d9d4ca" stroke="#272523"/><circle r="5" fill="#8f8b85" stroke="#272523"/></g>
+        <g data-part="lever"><path d="M-3 0 -2-32 2-32 4 0z" fill="#d9d4ca"/><g data-part="roll"><circle r="5" fill="#c4442f"/><path d="M-4 0H4" stroke="#272523"/></g></g><circle cx="74" cy="-3" r="3.5" fill="#8f8b85"/>
+        <text x="-196" y="-54">Key</text><text x="-160" y="57">Frame</text><text x="84" y="22">Pawl</text><text x="4" y="86">Foot</text><text x="58" y="-34">Roller</text><text x="-36" y="-60">Rotor from the right</text></svg>
+        <div>
+          <h3>One step, slowly</h3>
+          <div class="actions"><button type="button" data-step="key">Press a key</button><button type="button" data-step="hand">Turn by hand</button></div>
+          <ol><li>The key pushes the frame down.</li><li>The far end of the frame lifts the pawl.</li><li>The pawl pushes a tooth up, and the rotor turns by one letter.</li><li>The roller climbs over a crest and drops into the next hollow.</li></ol>
+          <p>Not to scale. How the frame drives the pawls is described for the Enigma D, an older relative. That it works the same way here is our reading of photographs.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="how-its-built/power">
+      <header><h2 tabindex="-1">Power and wiring</h2></header>
+      <div class="view">
+        <figure><div><img src="assets/parts/wiring.webp" width="1200" height="900" loading="lazy" alt="The machine without its case and keys: battery box, switch contacts and thick bound cords"><span class="marks" aria-hidden="true"><span data-mark="wiring-main" style="left:38.4%;top:70.4%">1</span><span data-mark="wiring-second" style="left:34.0%;top:76.9%">2</span><span data-mark="wiring-battery" style="left:91.6%;top:26.4%">3</span><span data-mark="wiring-contacts" style="left:67.8%;top:43.2%">4</span><span data-mark="wiring-red" style="left:77.4%;top:35.5%">5</span></span></div></figure>
+        <ol start="1" style="counter-reset: part 0">
+          <li><h3>Cord to the rotors <span class="same">Matches</span></h3><p>Carries the current from the plugboard to the entry disc and back.</p><p class="made">One thick cord bound in brown cloth.</p></li>
+          <li><h3>Cord to the keys and lamps <span class="less">Simplified</span></h3><p>Brings the pressed letter to the plugboard and the answer back to a lamp.</p><p class="made">A second bound cord. <b>In this model:</b> the thin wires to each key and lamp are left out.</p></li>
+          <li><h3>Battery box <span class="same">Matches</span></h3><p>Holds the 4.5-volt battery. It feeds the lamps only, the rotors are moved by hand.</p><p class="made">A black box with a hinged lid and a spring catch.</p></li>
+          <li><h3>Switch contacts <span class="same">Matches</span></h3><p>The switch sits on the cover and turns this part when the cover is shut.</p><p class="made">A black board with round contacts and two sprung bolts.</p></li>
+          <li><h3>Battery wires <span class="same">Matches</span></h3><p>Lead from the battery to the switch.</p><p class="made">Two short red wires.</p></li>
+        </ol>
+      </div>
+    </section>
   </article>
 
   <article data-view="how-it-encrypts" hidden>
@@ -107,6 +280,7 @@
     <p class="lead">Where the facts and the colours on this site come from.</p>
     <dl class="sources">
       <div><dt><a href="https://cryptomuseum.com/crypto/enigma/i" rel="noopener">Enigma I</a></dt><dd>Crypto Museum. Parts, dates, rotor sets, cables.</dd></div>
+      <div><dt><a href="https://cryptomuseum.com/crypto/enigma/d/" rel="noopener">Enigma D</a></dt><dd>Crypto Museum. How the keys move the rotors, on an older relative of the machine.</dd></div>
       <div><dt><a href="https://cryptomuseum.com/crypto/enigma/working.htm" rel="noopener">Working principle of the Enigma</a></dt><dd>Crypto Museum. Path of the current, reflector, stepping.</dd></div>
       <div><dt><a href="https://codesandciphers.org.uk/enigma/enigma2.htm" rel="noopener">The components of the Enigma machine</a></dt><dd>Tony Sale, Codes and Ciphers. Rotor motion, plugboard, the reflector’s flaw.</dd></div>
       <div><dt><a href="https://www.bl.uk/stories/blogs/posts/polish-mathematicians-and-cracking-the-enigma" rel="noopener">Polish mathematicians and cracking the Enigma</a></dt><dd>British Library. 1932 and the meeting of July 1939.</dd></div>
