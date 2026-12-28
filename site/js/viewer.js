@@ -7,7 +7,7 @@ import { createHitAreas } from './hit-areas.js';
 import { tuneMaterials } from './materials.js';
 import { createRoom } from './room.js';
 import { createStandIn } from './stand-in.js';
-import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introDrift, introLevels, lampSwing } from './intro.js';
+import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introDrift, introLevels } from './intro.js';
 
 // Before the public launch: matchMedia('(prefers-reduced-motion: reduce)'), see docs/site-structure.md.
 // With animations switched off in the system, every movement here would be one jump.
@@ -85,8 +85,6 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let dustTime = 0;
   let modelChanged = true;
   let rehearsal = null;
-  let swing = 0; // how much of the lamp's swinging is left, 0..1
-  let swingStops = null; // called when it hangs still
   let tableLevel = null; // null until its pictures are here
   let viewMoved = false;
   let glide = null;
@@ -187,7 +185,6 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       room.table.show(tableLevel);
     }
     room.setLevels(introLevels(intro));
-    swingLamp(dt);
     const view = currentView();
     if (intro.placed) intro.zoom = THREE.MathUtils.clamp(intro.zoom * (view.distance / intro.placed), 0.6, 1.4);
     intro.placed = homeDistance() * (intro.calm ? 1 : introDistance(intro)) * intro.zoom;
@@ -198,24 +195,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (intro.open >= OPEN_SECONDS) endIntro();
   }
 
-  function swingLamp(dt) {
-    const wanted = !intro.calm && !model && !swingStops && standIn.userData.lifelike;
-    if (!swing && !wanted) return stopSwing();
-    swing = THREE.MathUtils.clamp(swing + (wanted ? dt / 0.6 : -dt / 0.8), 0, 1);
-    room.swingLamp(swing * swing * (3 - 2 * swing) * lampSwing(intro.lamp));
-    renderer.shadowMap.needsUpdate = true;
-    if (!swing) stopSwing();
-  }
-
-  function stopSwing() {
-    swing = 0;
-    room.swingLamp(0);
-    swingStops?.();
-    swingStops = null;
-  }
-
   function endIntro() {
-    stopSwing();
     intro = null;
     if (tableLevel !== null) room.table.show(tableLevel = 1);
     // A turn that outlives the intro keeps the distance where the intro left it.
@@ -586,8 +566,6 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     machine.nodes.setCablesGone(0); // absent at the start, but they have to be ready too
     await rehearse(root);
     machine.apply();
-    // The machine takes the place of the closed case while the lamp hangs still.
-    if (swing) await new Promise((resolve) => { swingStops = resolve; });
     scene.remove(standIn);
     if (model) scene.remove(model);
     model = root;

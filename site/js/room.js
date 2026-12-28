@@ -162,17 +162,7 @@ export function createRoom(scene, renderer) {
   let fill = 0;
   const showFill = () => { scene.environmentIntensity = 0.5 * roomLevel * (1 + 3 * fill); };
 
-  // It hangs on a cord from the ceiling, so swinging moves the whole pool of light.
-  const CORD = 1.4;
-  const rest = { lamp: lamp.position.clone(), target: lamp.target.position.clone() };
-  const reach = rest.lamp.distanceTo(rest.target) / CORD;
-
   return {
-    swingLamp(angle) {
-      const shift = Math.sin(angle) * CORD;
-      lamp.position.set(rest.lamp.x + shift, rest.lamp.y + (1 - Math.cos(angle)) * CORD, rest.lamp.z + shift * 0.35);
-      lamp.target.position.set(rest.target.x + shift * (1 + reach), rest.target.y, rest.target.z + shift * 0.35 * (1 + reach));
-    },
     moveDust: dust.userData.move,
     // Every level is 0..1.
     setLevels({ lamp: lampLevel, back: backLevel, room, dust: dustLevel }) {

@@ -14,7 +14,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/viewer.js` | Renderer, camera, controls, points on the model, render on demand. |
 | `site/js/gestures.js` | Tells a tap from a rotation. |
 | `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
-| `site/js/room.js` | Lamp and its swinging, cold light from behind, reflections, blurred room, dust. |
+| `site/js/room.js` | Lamp, cold light from behind, reflections, blurred room, dust. |
 | `site/js/table.js` | Table of seven planks with frame and legs, floor, dark contact line under the case. |
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
 | `site/js/materials.js` | Look of the model's materials, by name. |
@@ -56,7 +56,7 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 - The intro needs no files to start. CSS shows a small picture of the first frame, then the canvas draws the same: a plain closed case from `stand-in.js`. `enigma-case.glb` replaces it. The lamp goes on when the model is there or that light case, and only the real model opens.
 - Under the finger the view follows without any damping. The glide starts only after release (`GLIDE` in `viewer.js`).
-- While it waits for the model, the lamp swings on its cord and the view drifts a little. The swinging fades out before the real model takes the place of the light case.
+- While it waits for the model, the view drifts a little. Light and shadows stand still, so the shadows are not drawn again.
 - The model is drawn in small portions into one pixel before it is shown (`rehearse`). Without that the first frame took over two seconds in the test browser, exactly when the case began to open.
 - Everything opens lid first, front a moment later. A rotor is a wheel on a spring: it speeds up, runs slightly past the letter and settles in the notch.
 - The flap waits until the cables are completely gone, and they come back only when it lies flat.

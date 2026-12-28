@@ -32,12 +32,7 @@ export function introDistance({ dark, lamp, open }) {
   return 1 + (walk - 1) * (1 - ramp(0, OPEN_SECONDS, open));
 }
 
-// While the lamp waits for the model it swings on its cord, and the viewer shifts a little from
-// foot to foot. Both are angles; `time` is seconds since the lamp went on.
-const SWING = 0.075;
-export function lampSwing(time) {
-  return SWING * ramp(0, 0.5, time) * (0.4 + 0.6 * Math.exp(-time / 9)) * Math.sin(time * 2.65);
-}
+// While it waits for the model, the viewer shifts a little from foot to foot. An angle.
 export function introDrift({ lamp, open }) {
   return 0.13 * Math.sin(lamp * 0.42) * ramp(0, 1.5, lamp) * (1 - ramp(0, OPEN_SECONDS, open));
 }
