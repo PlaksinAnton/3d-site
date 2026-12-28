@@ -21,9 +21,14 @@ const shim = `<script>
     if (!String(url.url ?? url).endsWith('.glb')) return load(url, options);
     const answer = await load(url + '.txt', options);
     if (!answer.ok) return answer;
-    const text = atob(await answer.text());
-    const bytes = new Uint8Array(text.length);
-    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    const text = await answer.text();
+    const bytes = new Uint8Array(text.length / 4 * 3 - (text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0));
+    // In small pieces with pauses, so that the intro keeps moving meanwhile.
+    for (let from = 0, to = 0; from < text.length; from += 262144) {
+      const part = atob(text.slice(from, from + 262144));
+      for (let i = 0; i < part.length; i++) bytes[to++] = part.charCodeAt(i);
+      await new Promise((done) => setTimeout(done));
+    }
     return new Response(bytes, { headers: { 'Content-Length': bytes.length } });
   };
 }
