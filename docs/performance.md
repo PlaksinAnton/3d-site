@@ -5,7 +5,7 @@
 The stage 2 scene with the full source model, as it came: `before/`. Raw numbers: `docs/measurements/before.json`.
 Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so the numbers are the same.
 
-| | Before | After, phone | After, computer |
+| | Before | After, phone files | After, computer |
 | --- | --- | --- | --- |
 | Whole download, with Brotli | 13.8 MB | 5.6 MB | 9.2 MB |
 | Model, closed case for the intro, table | 13.26 MB | 5.05 MB | 8.71 MB |
@@ -19,13 +19,39 @@ Phone (390 × 844, density 2) and desktop (1440 × 900) load the same files, so 
 | First text or picture, simulated 10 Mbit/s | not comparable | 0.3 s | 0.3 s |
 | Frame rate | see below | see below | not measured |
 
-"After" was measured on 28 December 2026 with the redrawn model (commit 88a7f3e) and the photographed table, raw numbers in `docs/measurements/after.json`. The first compressed model was lighter (4.4 and 8.5 MB, 41 calls, 150,000 and 255,000 triangles) but showed corners and blurred textures close up. Models are sent with Brotli too, which saves a sixth; a host that does not compress `.glb` sends 6.7 and 10.6 MB in all. Without compression the version "before" sends 16.0 MB.
+"After" was measured on 28 December 2026 with the redrawn model (commit 88a7f3e) and the photographed table, raw numbers in the history of `docs/measurements/after.json`, which now holds the full quality version. The first compressed model was lighter (4.4 and 8.5 MB, 41 calls, 150,000 and 255,000 triangles) but showed corners and blurred textures close up. Models are sent with Brotli too, which saves a sixth; a host that does not compress `.glb` sends 6.7 and 10.6 MB in all. Without compression the version "before" sends 16.0 MB.
 
 - "After" redraws shadows only when a part moves, so a turn costs no shadow pass. "Before" draws them in every frame, so its numbers always include them. The two rows with shadows compare like with like.
 - Texture memory depends on the format the video card reads. The numbers are for the build machine and include the table and the room.
 - "Before": one frame draws the model three times: once for the shadow, once behind the glass, once for the picture. The model itself has 613,000 triangles in 92 meshes.
 - Texture memory is width × height × 4 bytes plus a third for mip levels. It includes the table, room and dust, in "before" about 7 MB. Render targets are not counted.
 - In the mock-up the points on the model are tested against every triangle in each frame. With the full model this took 11.5 ms per frame on the build machine, most of a 16.7 ms frame. It belongs to "before" and makes its frame rate worse.
+
+## Saving work without changing the look (28 December 2026, evening)
+
+After "After" was measured Antony chose the look over the weight: every device now gets the computer files in full quality. The phone then became hot within 30 seconds of looking at the model, so work is saved only where it cannot be seen. `?max` in the address draws every frame of the screen with the full shapes in full density, to compare looks.
+
+| Phone 360 × 713, density 3 | Maximum | Now |
+| --- | --- | --- |
+| Pictures per second while turning, 120 Hz screen | 120 | 60 |
+| Pixels per picture while turning | 1080 × 2139 | 720 × 1426 |
+| Pixels in the picture at rest | 1080 × 2139 | 1080 × 2139 |
+| Triangles while turning | 1,395,000 | 508,000 |
+| Triangles while a part moves, with shadows | 2,438,000 | 884,000 |
+| Time per picture on the build machine, software drawing | 2.15 s | 0.83 s |
+| Drawing goes on after the last movement | about 3 s | 2 s |
+
+Together about five times less work per second on a 120 Hz screen and 2.6 times on a 60 Hz one. This is calculated from software drawing; heat and frame rate have to be checked on the phone.
+
+- **Frames** (`viewer.js`): never more than 60 pictures a second in movement, 30 for dust, none at rest.
+- **Density** (`viewer.js`): 2 in movement, the full density of the screen, up to 3, 0.12 s after it.
+- **Levels** (`levels.js`, `tools/model/levels.mjs`): lighter shapes that miss the full ones by less than 0.4 of a pixel. Close by the full shapes are drawn. Measured against the maximum: close to the keys every pixel is the same; from farther away 0.1–0.6% of pixels differ by more than 12 of 255, mostly on glints, and side by side the pictures look the same.
+- **Order** (`orderParts` in `levels.js`): the cover, keys and case first, the table and the room last, so that hidden surfaces are not painted. 15–25% less time, same picture.
+- **Anisotropy** 8 instead of 16: same picture.
+
+`node levels.mjs desktop` in `tools/model/` has to run after every new build of `enigma-desktop.glb`. Without it the site works, but always draws the full shapes.
+
+The download is 24.6 MB with Brotli, and textures take 221 MB (calculated, the table and the room are not in a compressed format). Both are the price of the look and were left alone: they cost loading time and memory, not work in every frame.
 
 ## On a real phone (28 December 2026)
 

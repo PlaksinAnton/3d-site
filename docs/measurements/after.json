@@ -1,28 +1,28 @@
 {
   "phone": {
     "bytes": {
-      "page": 262713,
+      "page": 376029,
       "decoders": 243264,
-      "model": 5054074,
-      "total": 5560051,
-      "totalUnpacked": 7590568
+      "model": 23983807,
+      "total": 24603100,
+      "totalUnpacked": 29508625
     },
     "frame": {
-      "calls": 61,
-      "triangles": 364266,
+      "calls": 73,
+      "triangles": 507929,
       "withShadows": {
-        "calls": 102,
-        "triangles": 632066
+        "calls": 123,
+        "triangles": 884318
       },
-      "textureBytes": 38248901,
-      "geometries": 64,
-      "textures": 33,
-      "programs": 29
+      "textureBytes": 221278933,
+      "geometries": 84,
+      "textures": 46,
+      "programs": 35
     },
-    "firstPaint": 300,
+    "firstPaint": 608,
     "files": {
       "/": {
-        "bytes": 3356,
+        "bytes": 3360,
         "unpacked": 9900
       },
       "/fonts/cutive-latin-400-normal.woff2": {
@@ -33,45 +33,53 @@
         "bytes": 40248,
         "unpacked": 40248
       },
-      "/css/style-NK5OEFWC.css": {
-        "bytes": 4698,
-        "unpacked": 13531
+      "/css/style-G3RQTSMI.css": {
+        "bytes": 5673,
+        "unpacked": 14383
       },
-      "/js/app-WTXUV3TV.js": {
-        "bytes": 2724,
-        "unpacked": 6542
+      "/js/app-67J6W5LP.js": {
+        "bytes": 2794,
+        "unpacked": 6757
       },
-      "/js/model-parser-GGBXTZLL.js": {
-        "bytes": 42981,
-        "unpacked": 133213
+      "/js/viewer-ZUMJJSLV.js": {
+        "bytes": 19098,
+        "unpacked": 57346
       },
-      "/js/viewer-A254WCTN.js": {
-        "bytes": 14651,
-        "unpacked": 45718
+      "/js/model-parser-KMWYSY6E.js": {
+        "bytes": 42631,
+        "unpacked": 132280
       },
-      "/js/chunk-3OR3B545.js": {
-        "bytes": 77,
-        "unpacked": 101
+      "/js/chunk-D7KV6BYR.js": {
+        "bytes": 132309,
+        "unpacked": 586957
       },
-      "/js/chunk-SH3BG7EX.js": {
-        "bytes": 130586,
-        "unpacked": 579789
+      "/js/chunk-Y6GBDECY.js": {
+        "bytes": 78,
+        "unpacked": 102
       },
-      "/assets/table-mobile.webp": {
-        "bytes": 142712,
-        "unpacked": 142712
+      "/assets/table-desktop.webp": {
+        "bytes": 2830406,
+        "unpacked": 2830406
       },
       "/assets/table-normal.webp": {
-        "bytes": 34164,
-        "unpacked": 34164
+        "bytes": 666474,
+        "unpacked": 666474
+      },
+      "/assets/table-fibres.webp": {
+        "bytes": 59304,
+        "unpacked": 59304
+      },
+      "/assets/floor.webp": {
+        "bytes": 106446,
+        "unpacked": 106446
       },
       "/assets/enigma-case.glb": {
-        "bytes": 116758,
-        "unpacked": 148796
+        "bytes": 93603,
+        "unpacked": 119684
       },
-      "/assets/enigma-mobile.glb": {
-        "bytes": 4760440,
-        "unpacked": 5827600
+      "/assets/enigma-desktop.glb": {
+        "bytes": 20334020,
+        "unpacked": 24270084
       },
       "/vendor/three/libs/basis/basis_transcoder.js": {
         "bytes": 14560,
@@ -86,85 +94,93 @@
   },
   "desktop": {
     "bytes": {
-      "page": 262713,
+      "page": 376029,
       "decoders": 243264,
-      "model": 8714291,
-      "total": 9220268,
-      "totalUnpacked": 11544372
+      "model": 23983807,
+      "total": 24603100,
+      "totalUnpacked": 29508625
     },
     "frame": {
-      "calls": 61,
-      "triangles": 578342,
+      "calls": 73,
+      "triangles": 507837,
       "withShadows": {
-        "calls": 102,
-        "triangles": 990150
+        "calls": 123,
+        "triangles": 884188
       },
-      "textureBytes": 64788251,
-      "geometries": 64,
-      "textures": 33,
-      "programs": 29
+      "textureBytes": 221278933,
+      "geometries": 85,
+      "textures": 46,
+      "programs": 35
     },
-    "firstPaint": 316,
+    "firstPaint": 532,
     "files": {
       "/": {
-        "bytes": 3356,
+        "bytes": 3360,
         "unpacked": 9900
       },
       "/fonts/cutive-latin-400-normal.woff2": {
         "bytes": 23392,
         "unpacked": 23392
       },
-      "/css/style-NK5OEFWC.css": {
-        "bytes": 4698,
-        "unpacked": 13531
+      "/css/style-G3RQTSMI.css": {
+        "bytes": 5673,
+        "unpacked": 14383
       },
       "/fonts/golos-text-latin-wght-normal.woff2": {
         "bytes": 40248,
         "unpacked": 40248
       },
-      "/js/app-WTXUV3TV.js": {
-        "bytes": 2724,
-        "unpacked": 6542
+      "/js/app-67J6W5LP.js": {
+        "bytes": 2794,
+        "unpacked": 6757
       },
-      "/js/viewer-A254WCTN.js": {
-        "bytes": 14651,
-        "unpacked": 45718
+      "/js/viewer-ZUMJJSLV.js": {
+        "bytes": 19098,
+        "unpacked": 57346
       },
-      "/js/model-parser-GGBXTZLL.js": {
-        "bytes": 42981,
-        "unpacked": 133213
+      "/js/model-parser-KMWYSY6E.js": {
+        "bytes": 42631,
+        "unpacked": 132280
       },
-      "/js/chunk-3OR3B545.js": {
-        "bytes": 77,
-        "unpacked": 101
+      "/js/chunk-Y6GBDECY.js": {
+        "bytes": 78,
+        "unpacked": 102
       },
-      "/js/chunk-SH3BG7EX.js": {
-        "bytes": 130586,
-        "unpacked": 579789
+      "/js/chunk-D7KV6BYR.js": {
+        "bytes": 132309,
+        "unpacked": 586957
       },
       "/assets/table-desktop.webp": {
-        "bytes": 260424,
-        "unpacked": 260424
+        "bytes": 2830406,
+        "unpacked": 2830406
       },
       "/assets/table-normal.webp": {
-        "bytes": 34164,
-        "unpacked": 34164
+        "bytes": 666474,
+        "unpacked": 666474
+      },
+      "/assets/table-fibres.webp": {
+        "bytes": 59304,
+        "unpacked": 59304
+      },
+      "/assets/floor.webp": {
+        "bytes": 106446,
+        "unpacked": 106446
       },
       "/assets/enigma-case.glb": {
-        "bytes": 116758,
-        "unpacked": 148796
-      },
-      "/vendor/three/libs/basis/basis_transcoder.wasm": {
-        "bytes": 228704,
-        "unpacked": 527333
+        "bytes": 93603,
+        "unpacked": 119684
       },
       "/vendor/three/libs/basis/basis_transcoder.js": {
         "bytes": 14560,
         "unpacked": 57529
       },
+      "/vendor/three/libs/basis/basis_transcoder.wasm": {
+        "bytes": 228704,
+        "unpacked": 527333
+      },
       "/assets/enigma-desktop.glb": {
-        "bytes": 8302945,
-        "unpacked": 9663692
+        "bytes": 20334020,
+        "unpacked": 24270084
       }
     },
     "errors": []
