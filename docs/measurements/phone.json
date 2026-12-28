@@ -3,6 +3,45 @@
   "device": "Antony's Android phone, model not recorded, charging, Wi-Fi, page opened in the Claude app",
   "runs": 1,
   "canvas": "720 x 1426",
-  "before": { "averageFps": 89, "slowest1PercentFps": 40, "calls": 672, "triangles": 1843276, "textureMB": 829, "filesMB": 14, "modelReadySeconds": 3.4 },
-  "after": { "averageFps": 119, "slowest1PercentFps": 73, "calls": 41, "triangles": 150370, "textureMB": 16, "filesMB": 4.62, "modelReadySeconds": 1.0 }
+  "before": {
+    "averageFps": 89,
+    "slowest1PercentFps": 40,
+    "calls": 672,
+    "triangles": 1843276,
+    "textureMB": 829,
+    "filesMB": 14,
+    "modelReadySeconds": 3.4
+  },
+  "after": {
+    "averageFps": 119,
+    "slowest1PercentFps": 73,
+    "calls": 41,
+    "triangles": 150370,
+    "textureMB": 16,
+    "filesMB": 4.62,
+    "modelReadySeconds": 1.0
+  },
+  "full quality, first saving": {
+    "build": "66cd937",
+    "averageFps": 60,
+    "slowest1PercentFps": 37,
+    "calls": 73,
+    "triangles": 507929,
+    "textureMB": 176,
+    "filesMB": 31,
+    "modelReadySeconds": 11.2
+  },
+  "full quality, two steps, rebuilt model": {
+    "build": "be3d9ad",
+    "averageFps": 60,
+    "slowest1PercentFps": 53,
+    "calls": 90,
+    "triangles": 472057,
+    "textureMB": 176,
+    "filesMB": 41,
+    "firstDownloadedSeconds": 2.2,
+    "firstUnpackedSeconds": 2.5,
+    "modelReadySeconds": 3.6,
+    "modelFullSeconds": 8.5
+  }
 }

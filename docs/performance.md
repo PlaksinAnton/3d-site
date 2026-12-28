@@ -94,9 +94,25 @@ Antony's Android phone, "Measure performance", one run of each version. Numbers:
 | Model ready after | 3.4 s | 1.0 s |
 
 - 119 fps is probably the limit of a 120 Hz screen, so the real reserve may be larger.
-- This run used the first compressed model. The redrawn one has 2.4 times more triangles and has not been measured on a phone yet.
+- This run used the first compressed model. The full quality version is in the second table.
 - "Model ready after" is only a hint: the private preview packs files differently, and it is not known what was already in the cache.
 - This phone is fast: even "before" stays above 30 fps. Not checked: slower phones, Safari on iPhone, heating during long use.
+
+The version with full quality on the same phone, private preview, one run each, drawing limited to 60 fps:
+
+| | First saving, 20:53 | Two steps, rebuilt model, 01:21 |
+| --- | --- | --- |
+| Average frame rate | 60 fps | 60 fps |
+| Slowest 1% of frames | 37 fps | 53 fps |
+| Triangles | 507,929 | 472,057 |
+| Draw calls | 73 | 90 |
+| Case can open after | 11.2 s | 3.6 s |
+| of it downloaded by | not measured | 2.2 s |
+| of it unpacked by | not measured | 2.5 s |
+| Full detail after | 11.2 s | 8.5 s |
+| Files loaded | 31 MB | 41 MB |
+
+The two runs were hours apart, so the speed of the network and the cache may have differed.
 
 ## How to repeat
 
