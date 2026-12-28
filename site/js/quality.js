@@ -1,13 +1,13 @@
 // Picks the starting quality for the device and lowers it if the picture stays slow.
 
-// For checks on a computer: ?tier=mobile, ?density=1
+// For checks: ?tier=mobile, ?density=1. ?max draws every frame with the full shapes in full density, to compare looks.
 const asked = new URLSearchParams(location.search);
 
-// Antony, 28 December 2026: first show the best the site can do on every device and judge the model by
-// that. While this is on, phones get the computer files and nothing is lowered. Saving comes back
-// (set to false) only once the look is approved and only if a phone is too slow.
+// Antony, 28 December 2026: phones get the same files and the same look as computers. Work is saved only
+// where it cannot be seen (viewer.js, levels.js). Set this to false to give phones lighter files and to
+// lower the quality on slow devices.
 export const FULL_QUALITY = !asked.has('tier');
-export const fullQuality = () => ({ tier: 'desktop', pixelRatio: Math.min(Number(asked.get('density')) || window.devicePixelRatio || 1, 3), shadows: 'high', effects: true });
+export const fullQuality = () => ({ tier: 'desktop', pixelRatio: Math.min(Number(asked.get('density')) || window.devicePixelRatio || 1, 3), shadows: 'high', effects: true, saving: !asked.has('max') });
 
 export function pickQuality() {
   // A finger as the main pointer means a phone or a tablet, whatever the browser calls itself.

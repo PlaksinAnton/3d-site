@@ -239,7 +239,7 @@ export function createTable() {
       map.colorSpace = floorMap.colorSpace = THREE.SRGBColorSpace;
       fibres.wrapS = fibres.wrapT = THREE.RepeatWrapping;
       uFibres.value = fibres;
-      map.anisotropy = normalMap.anisotropy = fibres.anisotropy = floorMap.anisotropy = 16;
+      map.anisotropy = normalMap.anisotropy = fibres.anisotropy = floorMap.anisotropy = 8;
       floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping;
       floorMap.repeat.set(2.4, 2.4); // the photograph shows three metres
       material.map = map;

@@ -33,7 +33,7 @@ export function tuneMaterials(root) {
     }
     if (tuned.has(material)) return;
     tuned.add(material);
-    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 16;
+    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 8;
     if (material.name === 'Enigma_Label') {
       material.roughness = 0.9; // dull ink: a shine would wash out the black figures
       material.envMapIntensity = 0.4;

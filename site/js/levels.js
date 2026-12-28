@@ -22,6 +22,19 @@ export function readLevels([machine, ...others]) {
   });
 }
 
+// What lies on the outside is drawn first, then the graphics card skips everything hidden behind it.
+// Whatever has no number, the table and the room, comes last.
+const OUTSIDE = [[/^(Cover|Key)$/, -3], [/^(Body|Case)/, -2], [/./, -1]];
+
+export function orderParts(root) {
+  root.traverse((mesh) => {
+    if (!mesh.isMesh || mesh.material.transparent) return;
+    let part = mesh;
+    while (part.parent && part.parent !== root && !/^(Cover|Key|Body|Case)/.test(part.name)) part = part.parent;
+    mesh.renderOrder = OUTSIDE.find(([name]) => name.test(part.name.replace(/_\d+$/, '')))[1];
+  });
+}
+
 export function createLevels(root) {
   const parts = [];
   root.traverse((mesh) => {

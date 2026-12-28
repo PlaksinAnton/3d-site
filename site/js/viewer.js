@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
-import { createLevels } from './levels.js';
+import { createLevels, orderParts } from './levels.js';
 import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
@@ -582,6 +582,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     await warmUp(root);
     root.updateMatrixWorld(true);
     levels = createLevels(root);
+    orderParts(root);
     machine.nodes.setCablesGone(0); // absent at the start, but they have to be ready too
     await rehearse(root);
     machine.apply();
