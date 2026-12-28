@@ -5,7 +5,8 @@ import { fillTriangle, packRows } from './pack.mjs';
 
 const TEXT = { Ink_Black: [0.018, 0.017, 0.016], Paint_White: [0.68, 0.66, 0.58], Film_Letters: [0.62, 0.58, 0.46] };
 export const isText = (part) => part.material in TEXT;
-const SHEET = 4096, PAD = 10, SUPER = 4;
+const SHEET = 4096, PAD = 6, SUPER = 4;
+export const SPREAD = 8; // pixels around a letter in which its distance is known
 const LONGEST = 50; // mm; longer lines are cut between letters
 
 // Where the text looks, as [across, up, out] in millimetres. Rotor numbers lie on a cylinder around x.
@@ -46,7 +47,7 @@ export function buildLabels(parts) {
   // The largest scale (pixels per mm) at which everything fits.
   let scale = 60;
   const place = () => {
-    for (const p of patches) { p.w = Math.ceil((p.max[0] - p.min[0]) * scale) + 4; p.h = Math.ceil((p.max[1] - p.min[1]) * scale) + 4; }
+    for (const p of patches) { p.w = Math.ceil((p.max[0] - p.min[0]) * scale) + 2 * SPREAD; p.h = Math.ceil((p.max[1] - p.min[1]) * scale) + 2 * SPREAD; }
     return packRows(patches, SHEET, PAD);
   };
   while (!place()) scale *= 0.98;
@@ -55,7 +56,7 @@ export function buildLabels(parts) {
   for (const p of patches) {
     const w = p.w * SUPER, h = p.h * SUPER, fine = new Uint8Array(w * h), k = scale * SUPER;
     for (const { flat, index } of p.letters) {
-      const at = (i) => [(flat[index[i] * 3] - p.min[0]) * k + 2 * SUPER, h - (flat[index[i] * 3 + 1] - p.min[1]) * k - 2 * SUPER];
+      const at = (i) => [(flat[index[i] * 3] - p.min[0]) * k + SPREAD * SUPER, h - (flat[index[i] * 3 + 1] - p.min[1]) * k - SPREAD * SUPER];
       for (let t = 0; t < index.length; t += 3) fillTriangle(...at(t), ...at(t + 1), ...at(t + 2), w, h, (x, y) => { fine[y * w + x] = 1; });
     }
     for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
@@ -98,7 +99,7 @@ function split(line) {
 }
 
 function patchMesh({ group, color, frame, min, max, x, y, w, h }, scale) {
-  const margin = 2 / scale, columns = frame.radius ? 3 : 1;
+  const margin = SPREAD / scale, columns = frame.radius ? 8 : 1;
   const position = [], normal = [], uv = [], colors = [], index = [];
   for (let c = 0; c <= columns; c++) for (const r of [0, 1]) {
     const across = min[0] - margin + ((c / columns) * w) / scale, up = min[1] - margin + (r * h) / scale;

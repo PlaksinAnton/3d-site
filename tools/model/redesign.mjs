@@ -9,7 +9,7 @@ const { PI, cos, sin, hypot, round, abs } = Math;
 const mm = 1000;
 
 // Size of one texture tile in millimetres.
-export const TILE = { paint: 100, metal: 40, satin: 40, bakelite: 50, wood: 320, cable: 11 };
+export const TILE = { paint: 100, metal: 40, satin: 40, bakelite: 50, wood: 320, end: 64, cable: 11 };
 
 // Colours are linear and multiply the texture, whose own mean is about 0.8 for metal and bakelite.
 const TINT = {
@@ -28,6 +28,10 @@ const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // Bevels get as many faces as the version of the model allows.
 const turned = (line, { segments, ...options }) => lathe(line, { steps, segments: round(segments * (segments > 40 ? 1 : dense)), ...options });
 
+// Where the ring of numbers and the thumbwheel sit on a rotor, in mm from its middle. The source has them the other
+// way round, with the wheel at -10 and the numbers at 2.5.
+const NUMBERS_AT = -7.6, WHEEL_AT = 7.6;
+
 // ---------- New shapes ----------
 
 // Round key: a nickel ring that holds a dark disc under a clear cover, on a steel stem. The origin is the top of the ring.
@@ -39,12 +43,20 @@ function key(segments) {
   return [{ ...lookOf('nickel'), shape: ring }, { ...lookOf('steel'), shape: stem }, { ...lookOf('black'), shape: disc }, { surface: 'glass', shape: cover }];
 }
 
-// Lamp window in the cover: a plain hole with a painted lip and a clear film in it. The origin is the top of the cover.
-function lampWindow(segments) {
-  return [
-    { surface: 'paint', shape: turned([[8.75, -0.1], [8.6, 0.2, 0.2], [7.3, 0.2, 0.6], [7.1, -0.2], [7.1, -0.4]], { segments, tile: TILE.paint }) },
-    { surface: 'glass', shape: turned([[7.12, 0.1], [0, 0.15]], { segments, grain: 'flat' }) },
-  ];
+// Clear film in a lamp window; the round hole belongs to the cover. The origin is the top of the cover.
+const lampWindow = (segments) => [{ surface: 'glass', shape: turned([[7.2, -2.2], [0, -2.15]], { segments, grain: 'flat' }) }];
+
+// The cover over rotors and lamps, with clean round holes. From left to right each rotor has a window for its
+// number and then a slot for its thumbwheel.
+function cover(segments) {
+  const box = (x, z, w, d, r) => [[x - w / 2, z - d / 2, r], [x - w / 2, z + d / 2, r], [x + w / 2, z + d / 2, r], [x + w / 2, z - d / 2, r]];
+  const hole = (x, z, r) => circle(r, segments).map(([a, b]) => [x + a, z + b]);
+  const lamps = [[158, 9], [178, 8], [198, 9]].flatMap(([z, count]) => Array.from({ length: count }, (_, i) => hole(-24 * ((count - 1) / 2) + 24 * i, z, 7.22)));
+  return placed(plate([[-124, 1, 0.5], [-124, 215, 0.5], [124, 215, 0.5], [124, 86, 0.5], [70, 86, 0.5], [70, 1, 0.5]], 2.6, {
+    bevel: 0.35, tile: TILE.paint, steps: 3,
+    holes: [...lamps, ...[-112, 112].map((x) => hole(x, 178, 4.21)), hole(100, 118, 9.02),
+      ...[-52, -14, 24].flatMap((x) => [box(x + NUMBERS_AT, 83, 10, 15, 1.6), box(x + WHEEL_AT, 83, 7.6, 70, 2)])],
+  }), IDENTITY);
 }
 
 // Flat-topped bulb, screwed in so deep that little of the brass shows. The origin is the top of the lamp board.
@@ -92,19 +104,22 @@ function rotor() {
     const t = i / 260 / dense, a = t * 2 * PI + PI / 26, r = 49.3 + 1.2 * cos(26 * t * 2 * PI);
     wheel.push([r * cos(a), -r * sin(a)]);
   }
-  polished.push(lay(plate(wheel, 5.2, { bevel: 0.45, tile: TILE.metal, steps: 2, smooth: true }), -12.6));
+  polished.push(lay(plate(wheel, 5.2, { bevel: 0.45, tile: TILE.metal, steps: 2, smooth: true }), WHEEL_AT - 2.6));
   // Ratchet: 26 slanted teeth.
   const teeth = [];
   for (let i = 0; i < 26; i++) {
     const a = (i * 2 * PI) / 26 + (7 * PI) / 180, p = (r, b, e) => [r * cos(a - b), -r * sin(a - b), e];
     teeth.push(p(38.3, 0, 0.35), p(37.0, -0.09, 0), p(35.0, -0.205, 0.4));
   }
-  dark.push(lay(plate(teeth.map(([x, z, e]) => [x, z, e]), 3, { bevel: 0.18, tile: TILE.bakelite, steps: 1 }), 9.2));
+  dark.push(lay(plate(teeth.map(([x, z, e]) => [x, z, e]), 3, { bevel: 0.18, tile: TILE.bakelite, steps: 1 }), 10.2));
   // Bodies of resin, and the ring with the numbers: nickel silver with black figures.
-  dark.push(lay(turned([[9, -16], [31.6, -16, 0.4], [32.0, -15.4, 0.3], [33.2, -15.4, 0.3], [34, -14.8, 0.6], [34, -12.5]], { segments: round(96 * dense), tile: TILE.bakelite, grain: 'flat' })));
-  dark.push(lay(turned([[33, 12.1], [33, 15.5, 0.6], [32.2, 16, 0.4], [28.9, 16, 0.2], [28.7, 15.6, 0.2], [23.2, 15.6, 0.2], [23, 16, 0.2], [9, 16]], { segments: round(96 * dense), tile: TILE.bakelite, grain: 'flat' })));
-  silver.push(lay(turned([[37.0, -7.4], [37.3, -6.5, 0.2], [37.9, -6.3, 0.25], [37.9, 7.9, 0.25], [37.3, 8.1, 0.2], [37.0, 9.2]], { segments: round(128 * dense), tile: TILE.metal })));
-  metal.push(lay(turned([[37, 7.95], [37.75, 8.2, 0.2], [37.75, 9.1, 0.2], [30, 9.2]], { segments: round(128 * dense), tile: TILE.metal })));
+  dark.push(lay(turned([[9, -16], [31.6, -16, 0.4], [32.0, -15.4, 0.3], [33.2, -15.4, 0.3], [34, -14.8, 0.6], [34, -13.8]], { segments: round(96 * dense), tile: TILE.bakelite, grain: 'flat' })));
+  dark.push(lay(turned([[33, 13.1], [33, 15.5, 0.6], [32.2, 16, 0.4], [28.9, 16, 0.2], [28.7, 15.6, 0.2], [23.2, 15.6, 0.2], [23, 16, 0.2], [9, 16]], { segments: round(96 * dense), tile: TILE.bakelite, grain: 'flat' })));
+  silver.push(lay(turned([[33.5, -14.4], [36.8, -14.4, 0.2], [37.3, -13.6, 0.2], [37.9, -13.4, 0.25], [37.9, -1.9, 0.25], [37.3, -1.7, 0.2], [37.0, -1.2]], { segments: round(128 * dense), tile: TILE.metal })));
+  metal.push(lay(turned([[37, -1.85], [37.75, -1.6, 0.2], [37.75, -0.8, 0.2], [33, -0.7]], { segments: round(128 * dense), tile: TILE.metal })));
+  // The drum between the ring and the wheel is bare metal, held by small screws.
+  silver.push(lay(turned([[33.5, -0.8], [33.5, 5.1]], { segments: round(128 * dense), tile: TILE.metal })));
+  for (const a of [1.35, 2.6, 4.0, 5.3]) metal.push(placed(screw(1.25, 0.45), times(turn('x', a), move(2.3, 33.45, 0), turn('y', a * 9))));
   // Brass bush through the middle.
   const brass = [lay(turned([[5, -18.4], [8.4, -18.4, 0.3], [9, -17.8, 0.3], [9, -16]], { segments: 48, tile: TILE.metal })), lay(turned([[9, 16], [9, 17.8, 0.3], [8.4, 18.4, 0.3], [5, 18.4, 0.2], [5, 14]], { segments: 48, tile: TILE.metal }))];
   // 26 spring pins on the right side, 26 flat contacts on the left.
@@ -117,7 +132,7 @@ function rotor() {
   const small = screw(2.2, 0.7);
   for (const a of [0.9, 3.0, 5.1]) metal.push(placed(small, times(move(16, 16 * cos(a), 16 * sin(a)), DOWN, turn('y', a * 7))), placed(small, times(move(-16, 16 * cos(a), 16 * sin(a)), turn('z', PI / 2), turn('y', a * 5))));
   // Setting of the ring: a flat steel spring in a recess of the resin, with a red triangle that points at the number.
-  const b = (36 * PI) / 180, seat = times(turn('x', b), move(0, 33.02, 0));
+  const b = (36 * PI) / 180, seat = times(turn('x', b), move(-12.7, 33.52, 0));
   metal.push(placed(plate([[12.25, 2.1], [12.25, -2.1], [14.6, -2.1, 0.9], [15.35, -1.0, 0.7], [15.35, 1.0, 0.7], [14.6, 2.1, 0.9]].map(([x, z, r]) => [x, z, r]), 0.5, { bevel: 0.15, tile: TILE.metal, bottom: false }), seat));
   const mark = placed(plate([[12.5, 0], [14.7, 1.45], [14.7, -1.45]], 0.35, { bevel: 0.1, tile: TILE.bakelite, bottom: false, steps: 1 }), times(seat, move(0, 0.46, 0)));
   return [
@@ -156,6 +171,65 @@ function entryDisc() {
   ];
 }
 
+// ---------- The case ----------
+
+// The front hangs on a piano hinge, as on the real machine: its pin runs along the inner lower edge of the board.
+// Opened, the board lies on the table with its inside level with the plate on the floor of the case.
+const HINGE = [0, 9, 161]; // mm
+
+// Changes the source where the real case is built in another way: the hinge of the front, no feet,
+// the numbers of a rotor to the left of its thumbwheel.
+export function refit(source) {
+  const flap = source.groups.Case_Flap, old = flap.translation.map((v) => v * mm);
+  flap.translation = HINGE.map((v) => v / mm);
+  const shifted = (part, x) => ({ ...part, position: part.position.map((v, i) => (i % 3 ? v : v + x / mm)) });
+  source.parts = source.parts.map((part) => {
+    const { min, max } = bounds(part.position), width = (max[0] - min[0]) * mm, z = min[2] * mm;
+    if (/^Rotor_/.test(part.group) && isText(part)) return shifted(part, NUMBERS_AT - 2.5);
+    if (part.node === 'Chassis' && part.material === 'Enigma_Parts' && z < -20 && z > -40) return shifted(part, -6); // pawls stay under their ratchets
+    if (part.node !== 'Cover') return part;
+    if (isText(part) || /^(9.9|15.0)$/.test(width.toFixed(1))) return shifted(part, NUMBERS_AT - 2.5); // window, its frame and number
+    return width.toFixed(1) === '11.6' ? shifted(part, WHEEL_AT + 10) : part; // raised rim of the slot
+  }).filter((part) => {
+    const size = sizeOf(part), { min } = bounds(part.position);
+    if (part.node === 'Case_Base' && min[1] < -0.003) return false; // feet
+    if (part.group !== 'Case_Flap') return true;
+    if (part.material === 'Enigma_Wood') return size[1] > 50; // no rails inside
+    return part.material !== 'Enigma_Parts' || min[1] > 0.02; // the two short hinges outside
+  }).map((part) => {
+    const size = sizeOf(part), board = part.material === 'Enigma_Wood';
+    const floor = board && part.node === 'Case_Base' && size[0] > 200 && size[2] > 200;
+    if (part.group !== 'Case_Flap' && !floor) return part;
+    const position = part.position.slice();
+    for (let i = 0; i < position.length; i += 3) {
+      if (floor) { if (position[i + 2] > 0) position[i + 2] -= 0.0018; continue; } // room for the pin
+      const low = board && position[i + 1] < 0.05;
+      position[i + 1] = low ? position[i + 1] + 0.0018 : position[i + 1] + (old[1] - HINGE[1]) / mm;
+      position[i + 2] += (old[2] - HINGE[2]) / mm;
+    }
+    return { ...part, position };
+  });
+  source.rootTranslation = [source.rootTranslation[0], 0, source.rootTranslation[2]];
+  return source;
+}
+
+// Both halves of the piano hinge. The pin is the origin, x runs along it.
+function hinge() {
+  const half = 129, step_ = 12, r = 1.5;
+  const strip = (width, height, depth) => placed(plate([[-width, depth, 0.4], [width, depth, 0.4], [width, 0, 0.4], [-width, 0, 0.4]], height, { bevel: 0.2, tile: TILE.metal }), IDENTITY);
+  const knuckle = turned([[0.6, 0], [r, 0, 0.2], [r, step_ - 0.3, 0.2], [0.6, step_ - 0.3]], { segments: 24, tile: TILE.metal });
+  const tubes = [[], []];
+  for (let i = 0, x = -half; x + step_ <= half + 0.01; x += step_, i++) tubes[i % 2].push(placed(knuckle, times(move(x, 0, 0), DOWN)));
+  const pin = placed(turned([[0, -half - 0.6], [0.75, -half - 0.6, 0.2], [0.75, half + 0.6, 0.2], [0, half + 0.6]], { segments: 16, tile: TILE.metal }), DOWN);
+  const head = screw(2.4, 0.45), heads = [];
+  for (const x of [-112, -56, 0, 56, 112]) heads.push(placed(head, times(move(x, 0, -7.5), turn('y', x))));
+  // The fixed leaf lies on the floor of the case; the other one is screwed under the lower edge of the front.
+  return [
+    { name: 'Case_Hinge_Fixed', group: BODY, ...lookOf('steel'), shape: merge([placed(strip(half, 0.9, 12.6), move(0, -0.95, -13.8)), pin, ...tubes[0], ...heads]) },
+    { name: 'Case_Hinge_Moving', group: 'Case_Flap', ...lookOf('steel'), shape: merge([placed(strip(half, 0.8, 7.4), move(0, 0.95, 1.1)), ...tubes[1]]) },
+  ];
+}
+
 // ---------- Parts that stay ----------
 
 // What a part of the source is made of, from the colour and the metal value it has there.
@@ -169,7 +243,7 @@ function lookFrom([r, , b, metal], node, size) {
 }
 
 // Lays the tile straight on from six sides. The texture runs along the longest side of the part.
-function wrap(shape, tile, shift = [0, 0]) {
+function wrap(shape, tile, shift = [0, 0], wanted = () => true) {
   const { min, max } = bounds(shape.position), size = max.map((v, k) => v - min[k]);
   const position = [], normal = [], uv = [];
   for (let t = 0; t < shape.index.length; t += 3) {
@@ -177,7 +251,9 @@ function wrap(shape, tile, shift = [0, 0]) {
     const p = v.map((i) => shape.position.subarray(i * 3, i * 3 + 3)), n = v.map((i) => shape.normal.subarray(i * 3, i * 3 + 3));
     const u = [0, 1, 2].map((k) => p[1][k] - p[0][k]), w = [0, 1, 2].map((k) => p[2][k] - p[0][k]);
     const face = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]].map(abs);
-    const out = face.indexOf(Math.max(...face)), [a, b] = [0, 1, 2].filter((k) => k !== out).sort((i, j) => size[j] - size[i]);
+    const out = face.indexOf(Math.max(...face));
+    if (!wanted(out)) continue;
+    const [a, b] = [0, 1, 2].filter((k) => k !== out).sort((i, j) => size[j] - size[i]);
     // Keep the picture unmirrored, or its relief would look pressed in.
     const sign = Math.sign([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]][out]) * ((b - a + 3) % 3 === 1 ? 1 : -1) || 1;
     for (const k of [0, 1, 2]) { position.push(...p[k]); normal.push(...n[k]); uv.push(p[k][a] / tile + shift[0], (sign * p[k][b]) / tile + shift[1] + out * 0.37); }
@@ -214,7 +290,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
   seed = 7;
   steps = fine;
   dense = fine > 3 ? 2 : 1; // small parts and rotors in the finest version
-  const source = await readSource(), out = [];
+  const source = refit(await readSource()), out = [];
   const colour = await colours(source);
   const add = (name, pieces, places, copies = false) => pieces.forEach((piece, i) => out.push({ name: `${name}_${i}`, ...piece, places, copies }));
   const at = (group, matrix) => ({ group, matrix });
@@ -227,6 +303,11 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
     const size = sizeOf(part), middle = middleOf(part), triangles = part.index.length / 3, { node, group, material } = part;
     if (slots.includes(part) || material === 'Metal_Plain') continue;
     if (/^(Entry_Disc|Reflector|Spindle)$/.test(node)) continue;
+    if (node === 'Cover' && size[0] > 240) {
+      random(); random();
+      out.push({ name: 'Cover_Plate', surface: 'paint', shape: cover(segments), places: [at(group, IDENTITY)] });
+      continue;
+    }
     if (/^Key_/.test(node)) {
       if (size[0] > 15) places.key.push(at(group, move(middle[0], middle[1] + size[1] / 2, middle[2])));
       continue;
@@ -261,7 +342,13 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
     const slim = simplify(part, wire ? detail * 3 : detail);
     const shape = { ...slim, position: slim.position.map((v) => v * mm) };
     if (!shape.index.length) continue;
-    out.push({ name: part.id.replaceAll('/', '_'), ...look, shape: wrap(shape, TILE[look.surface] ?? 40, [random(), random()]), places: [at(group, IDENTITY)] });
+    const shift = [random(), random()], name = part.id.replaceAll('/', '_'), here = [at(group, IDENTITY)];
+    if (surface === 'wood') {
+      // A board shows long fibres on its sides and cut ones, with yearly rings, wherever it ends.
+      const grain = size.indexOf(Math.max(...size));
+      out.push({ name, ...look, shape: wrap(shape, TILE.wood, shift, (axis) => axis !== grain), places: here });
+      out.push({ name: `${name}_end`, surface: 'end', shape: wrap(shape, TILE.end, shift, (axis) => axis === grain), places: here });
+    } else out.push({ name, ...look, shape: wrap(shape, TILE[look.surface] ?? 40, shift), places: here });
   }
 
   add('Key', key(segments), places.key, true);
@@ -271,6 +358,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
   add('JackB', jack(4, segments / 2), places.jackB, true);
   for (const [name, s] of screws) add(name, [{ ...s.look, shape: screw(s.radius, s.height) }], s.places);
   add('Rotor', rotor(), ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].map((g) => at(g, IDENTITY)));
+  hinge().forEach((p) => add(p.name, [p], [at(p.group, p.group === BODY ? move(0, HINGE[1], HINGE[2]) : IDENTITY)]));
   const axis = move(0, 63, -75);
   add('Spindle', spindle(), [at(BODY, axis)]);
   add('Reflector', reflector(), [at(BODY, axis)]);
