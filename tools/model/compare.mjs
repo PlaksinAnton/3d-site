@@ -1,6 +1,6 @@
 // Pictures of the source and of a built file from the same places, side by side.
 //   node compare.mjs mobile|desktop [view,view...] [flat|lit|dark]
-// Needs Playwright with Chromium. Pictures go to out/.
+// Needs Playwright with Chromium. Pictures go to out/: compare-* has both, new-* only the built file.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -37,7 +37,8 @@ scene.add(lamp, cold, table);
 const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(libs + 'draco/gltf/'))
   .setKTX2Loader(new KTX2Loader().setTranscoderPath(libs + 'basis/').detectSupport(renderer)).setMeshoptDecoder(MeshoptDecoder);
 const model = (await loader.loadAsync('/model.glb')).scene; scene.add(model);
-model.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.material.transparent && !o.material.transmission; } });
+if (new URLSearchParams(location.search).has('built')) (await import('/site/js/materials.js')).tuneMaterials(model);
+else model.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.material.transparent && !o.material.transmission; } });
 // angle round, angle down, distance, target, lid, flap, cover
 const VIEWS = {
   home: [.5, 1.047, 1.45, [0, .15, .01], 1, 1, 0], front: [0, .9, .75, [0, .08, .05], 1, 1, 0], keys: [.3, .75, .33, [0, .11, .08], 1, 1, 0],
@@ -45,6 +46,8 @@ const VIEWS = {
   rotors: [.25, .72, .42, [-.015, .09, -.07], 1, 1, 1], under: [.2, .9, .45, [0, .18, -.15], 1, 1, 1],
   flap: [.1, 1.4, .6, [0, .05, .2], 1, 1, 0],
   wall: [1.35, 1.25, .32, [.14, .06, .02], 1, 1, 0], near: [1.45, 1.35, .2, [.14, .055, .03], 1, 1, 0], bolts: [.4, .5, .08, [.112, .105, .02], 1, 1, 0],
+  drums: [.45, .8, .13, [-.02, .115, -.06], 1, 1, 1], keytops: [.3, .8, .11, [.02, .12, .09], 1, 1, 0],
+  bulbs: [.4, .9, .09, [.02, .095, .0], 1, 1, 1], plaque: [0, 1.45, .75, [0, .26, -.2], 1, 1, 0],
   half: [.5, 1, .6, [0, .12, 0], .5, .5, 0], cover: [.5, 1, .6, [0, .12, 0], 1, .5, .5], closed: [.6, 1.1, 1, [0, .08, 0], 0, 0, 0],
 };
 window.shoot = (name) => {
@@ -56,6 +59,7 @@ window.shoot = (name) => {
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
 };
+window.info = () => { renderer.info.autoReset = true; return renderer.info.render; };
 window.ready = true;
 </script>`;
 
@@ -72,7 +76,7 @@ async function shoot(file) {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1100, height: 800 } });
   page.on('pageerror', (error) => console.error(error.message));
-  await page.goto(`http://localhost:${server.address().port}/`);
+  await page.goto(`http://localhost:${server.address().port}/${file === SOURCE ? '' : '?built'}`);
   await page.waitForFunction('window.ready', null, { timeout: 90000 });
   const pictures = [];
   for (const view of views.split(',')) pictures.push(Buffer.from((await page.evaluate((name) => window.shoot(name), view)).split(',')[1], 'base64'));
@@ -88,6 +92,7 @@ for (const [i, view] of views.split(',').entries()) {
   let far = 0;
   for (let p = 0; p < a.length; p += 3) if (Math.abs(a[p] + a[p + 1] + a[p + 2] - b[p] - b[p + 1] - b[p + 2]) > 120) far++;
   const file = new URL(`out/compare-${variant}-${light}-${view}.jpg`, import.meta.url).pathname;
+  await sharp(after[i]).jpeg({ quality: 92 }).toFile(file.replace('compare-', 'new-'));
   await sharp({ create: { width: 2200, height: 800, channels: 3, background: '#000' } })
     .composite([{ input: before[i], left: 0, top: 0 }, { input: after[i], left: 1100, top: 0 }]).jpeg({ quality: 88 }).toFile(file);
   console.log(view, `${((far / (a.length / 3)) * 100).toFixed(2)} % of pixels differ by more than 40 levels`, file);

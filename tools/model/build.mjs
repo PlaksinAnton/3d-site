@@ -1,157 +1,43 @@
-// Builds site/assets/enigma-{mobile,desktop,outline}.glb from model/Enigma_I_web.glb.
-// See docs/model-pipeline.md.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Builds site/assets/enigma-{mobile,desktop,case}.glb. See docs/model-pipeline.md.
+//   KTX=/path/to/ktx node build.mjs [mobile|desktop|case]
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshGPUInstancing, EXTTextureWebP, KHRTextureBasisu, KHRTextureTransform } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { BODY, MOVING, bounds, readSource } from './source.mjs';
-import { buildLabels, isText } from './labels.mjs';
-import { dropTriangles, join, simplify, simplifyTube } from './simplify.mjs';
-import { coverage, readPixels, repairNormals, shrink, toKtx2 } from './textures.mjs';
+import sharp from 'sharp';
+import { BODY, MOVING } from './source.mjs';
+import { buildLabels } from './labels.mjs';
+import { bakeWear } from './bake.mjs';
+import { machine } from './redesign.mjs';
+import { placed, times, turn } from './shapes.mjs';
+import { join } from './simplify.mjs';
+import { readPixels, resize, toKtx2 } from './textures.mjs';
 
 const ASSETS = new URL('../../site/assets/', import.meta.url).pathname;
+const TILES = new URL('out/tiles/', import.meta.url).pathname;
 mkdirSync(ASSETS, { recursive: true });
-const HIDDEN = JSON.parse(readFileSync(new URL('hidden.json', import.meta.url)));
-const only = process.argv[2]; // build one file: mobile, desktop or outline
+const only = process.argv[2];
 
 const VARIANTS = {
-  // error: allowed distance from the source surface, in mm
-  // precise: textures kept in the larger, more exact format
-  mobile: { size: 1024, error: 0.085, precise: ['Enigma_Parts_BaseColor'], color: 255, orm: 128, normal: 160, label: 200, uvBits: 13 },
-  desktop: { size: 2048, error: 0.04, precise: ['Enigma_Parts_BaseColor', 'Enigma_Parts_ORM'], color: 255, orm: 160, normal: 200, label: 200, uvBits: 14 },
+  // detail: how far, in mm, a part taken from the source may move; segments: sides of a round key
+  // the rest are sizes of textures in pixels, and the quality of the small format, 1 to 255
+  mobile: { shape: { detail: 0.05, segments: 48, fine: 2 }, wood: 2048, tile: 1024, orm: 512, normal: 1024, wear: 2048, label: 2048, quality: 170 },
+  desktop: { shape: { detail: 0.03, segments: 72, fine: 3 }, wood: 2048, tile: 2048, orm: 1024, normal: 1024, wear: 2048, label: 2048, quality: 200 },
 };
-
-// Parts that are thin, round or deep inside take more.
-const COARSER = [
-  [/^Key_.*Metal_Plain/, 6], // springs under the keyboard plate
-  [/^Wiring/, 2.5], [/Metal_Plain/, 2], [/Glass/, 2], [/Enigma_Cable/, 1.5],
-];
-const factor = (id) => COARSER.find(([pattern]) => pattern.test(id))?.[1] ?? 1;
-
-// Plain colours move into free places of the parts atlas, so they need no draw calls of their own.
-const PLAIN = {
-  Metal_Plain: { color: [0.5, 0.49, 0.47], orm: [1, 0.3, 1] },
-  Wire_Red: { color: [0.3, 0.03, 0.02], orm: [1, 0.6, 0] },
-  Wire_Grey: { color: [0.13, 0.12, 0.11], orm: [1, 0.65, 0] },
-};
-const SWATCH = 128;
-const srgb = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
-
-const source = await readSource();
-// The rotors differ only in how far the ring of numbers is turned, so all three use the mesh of the right one.
-const STEP = (2 * Math.PI) / 26;
-const ringTurn = Object.fromEntries(['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].map((name) => [name, ringTurnOf(name)]));
-const used = source.parts.filter((part) => !/^Rotor_(Left|Middle)$/.test(part.group));
-const labels = buildLabels(used);
-// The cables stay whole: they hang in the light and their undersides are needed for the shadow.
-const solid = used.filter((part) => !isText(part)).map((part) => (part.material === 'Enigma_Cable' ? part : dropTriangles(part, HIDDEN[part.id])));
-
-function ringTurnOf(name) {
-  // A digit is known by its triangle count, its place by the step on the ring.
-  const ring = (group) => {
-    const steps = Array.from({ length: 26 }, () => 0);
-    for (const part of source.parts.filter((p) => p.group === group && isText(p))) {
-      let y = 0, z = 0;
-      for (let i = 0; i < part.position.length; i += 3) { y += part.position[i + 1]; z += part.position[i + 2]; }
-      steps[(Math.round(Math.atan2(z, y) / STEP) + 26) % 26] += part.index.length;
-    }
-    return steps;
-  };
-  const from = ring('Rotor_Right'), to = ring(name);
-  const turn = from.findIndex((_, k) => from.every((count, i) => count === to[(i + k) % 26]));
-  if (turn < 0) throw new Error(`${name} has another ring of numbers`);
-  return turn * STEP;
-}
-
-const original = Object.fromEntries(source.document.getRoot().listTextures().map((t) => [t.getName(), t.getImage()]));
-const ATLASES = ['Enigma_Wood', 'Enigma_Paint', 'Enigma_Parts'];
-const masks = Object.fromEntries(ATLASES.map((name) => [name, coverage(solid.filter((part) => part.material === name), 4096)]));
-const swatches = placeSwatches(masks.Enigma_Parts);
-const shadingMasks = {}; // for shading and metal only: some brass that is in view is as dark as the contacts
-for (const name of ATLASES) shadingMasks[name] = skipContacts(masks[name].slice(), await readPixels(original[`${name}_ORM`]));
-for (const part of solid) if (PLAIN[part.material]) {
-  part.source = part.material;
-  part.material = 'Enigma_Parts';
-  const { x, y } = swatches[part.source];
-  for (let i = 0; i < part.uv.length; i += 2) { part.uv[i] = (x + SWATCH / 2) / 4096; part.uv[i + 1] = (y + SWATCH / 2) / 4096; }
-}
-
-// Where parts touch, the source has dull dirt with no light at all. Nobody sees it, but in a smaller texture
-// it creeps out as torn light patches. It is filled from around, unless a whole area is like that.
-function skipContacts(mask, { data }) {
-  const BLOCK = 64;
-  for (let y = 0; y < 4096; y += BLOCK) for (let x = 0; x < 4096; x += BLOCK) {
-    const dark = [];
-    let lit = 0;
-    for (let j = y; j < y + BLOCK; j++) for (let i = x; i < x + BLOCK; i++) {
-      const p = j * 4096 + i;
-      if (!mask[p]) continue;
-      const shade = data[p * 3], metal = data[p * 3 + 2];
-      if (shade < 60 || (metal > 30 && metal < 225)) dark.push(p); else lit++; // half metal is the rim of the dirt
-    }
-    if (lit > dark.length / 4) for (const p of dark) mask[p] = 0;
-  }
-  return mask;
-}
-
-function placeSwatches(mask) {
-  const found = {}, names = Object.keys(PLAIN);
-  for (let y = 0; y < 4096 && names.length; y += SWATCH) for (let x = 0; x < 4096 && names.length; x += SWATCH) {
-    let empty = true;
-    for (let j = 0; j < SWATCH && empty; j++) for (let i = 0; i < SWATCH; i++) if (mask[(y + j) * 4096 + x + i]) { empty = false; break; }
-    if (!empty) continue;
-    found[names.shift()] = { x, y };
-    for (let j = 0; j < SWATCH; j++) mask.fill(1, (y + j) * 4096 + x, (y + j) * 4096 + x + SWATCH);
-  }
-  if (names.length) throw new Error('No room for plain colours');
-  return found;
-}
-
-function paintSwatches({ data }, kind) {
-  for (const [name, { x, y }] of Object.entries(swatches)) {
-    const { color, orm } = PLAIN[name];
-    const value = { BaseColor: color.map(srgb), ORM: orm.map((v) => Math.round(v * 255)), Normal: [128, 128, 255] }[kind];
-    for (let j = 0; j < SWATCH; j++) for (let i = 0; i < SWATCH; i++) data.set(value, ((y + j) * 4096 + x + i) * 3);
-  }
-}
-
-// The source wood is evenly half glossy (0.46 to 0.51), which reads as plastic in a cold side light.
-function roughenWood({ data }) {
-  for (let i = 1; i < data.length; i += 3) {
-    data[i] = Math.max(110, Math.min(235, 158 + (data[i] - 123)));
-    data[i + 1] = data[i]; // wood is never metal, and the texture packs better when channels agree
-  }
-}
-
-// ETC1S lets all channels of a small block rise and fall together, so strong contact shading
-// would pull the metal value down with it. Metal keeps a third of that shading.
-function calmMetalShade({ data }) {
-  for (let i = 0; i < data.length; i += 3) if (data[i + 2] > 128) data[i] = 170 + data[i] / 3;
-}
-
-// Stretches every channel to the full range and returns the factors that undo it in the material.
-// Wood uses little blue, and ETC1S has only 32 steps per channel: stretched, the steps stay invisible.
-function balance({ data }, mask) {
-  const linear = Float64Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  return [0, 1, 2].map((channel) => {
-    const count = new Uint32Array(256);
-    let total = 0;
-    for (let i = 0; i < mask.length; i++) if (mask[i]) { count[data[i * 3 + channel]]++; total++; }
-    let top = 255;
-    for (let above = 0; top > 1 && (above += count[top]) < total * 0.001; top--);
-    const table = Array.from(linear, (v) => Math.min(255, srgb(v / linear[top])));
-    for (let i = channel; i < data.length; i += 3) data[i] = table[data[i]];
-    return linear[top];
-  });
-}
+const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', metal: 'Enigma_Metal', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
+const CLEAR = ['glass', 'bulb', 'filter'];
+const mm = 1000;
+const rank = (key) => (CLEAR.includes(key) ? 2 : key === 'label' ? 1 : 0);
 
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 for (const [name, settings] of Object.entries(VARIANTS)) if (!only || only === name) await buildModel(name, settings);
-if (!only || only === 'outline') await buildOutline();
+if (!only || only === 'case') await buildCase();
 
 async function buildModel(name, settings) {
+  const model = await machine(settings.shape);
+  const wearFile = await bakeWear(model, settings.wear);
   const document = new Document();
   document.createExtension(KHRTextureBasisu).setRequired(true);
   const encoding = [];
@@ -160,155 +46,267 @@ async function buildModel(name, settings) {
     encoding.push(toKtx2(pixels, options).then((image) => result.setImage(image)));
     return result;
   };
+
+  const wear = texture('Enigma_Wear', await readPixels(wearFile), { srgb: false, quality: 200 });
+  const maps = {};
+  const tile = async (surface) => (maps[surface] ??= {
+    color: texture(`${surface}_color`, await resize(`${TILES}${surface}_color.png`, surface === 'wood' ? settings.wood : settings.tile), { srgb: true, quality: settings.quality }),
+    orm: texture(`${surface}_orm`, await resize(`${TILES}${surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
+    normal: texture(`${surface}_normal`, await resize(`${TILES}${surface}_normal.png`, settings.normal), { srgb: false, quality: 'uastc' }),
+  });
   const materials = {};
-  // One-sided, unlike the source. Two-sided walls show their dark inside at every edge as dotted lines.
-  const material = (key) => (materials[key] ??= document.createMaterial(key));
-
-  for (const atlas of [...ATLASES, 'Enigma_Cable']) {
-    const maps = {};
-    for (const kind of ['BaseColor', 'ORM', 'Normal']) {
-      // Squeezed, the fine pores in the relief of the wood turn into dark squares. The colour carries them better.
-      if (atlas === 'Enigma_Wood' && kind === 'Normal') continue;
-      let pixels = await readPixels(original[`${atlas}_${kind}`]);
-      if (atlas === 'Enigma_Cable') pixels = shrink(pixels, new Uint8Array(pixels.size ** 2).fill(1), settings.size / 4);
-      else {
-        if (kind === 'Normal') repairNormals(pixels);
-        if (atlas === 'Enigma_Wood' && kind === 'ORM') roughenWood(pixels);
-        if (atlas === 'Enigma_Wood' && kind === 'BaseColor') material(atlas).setBaseColorFactor([...balance(pixels, masks[atlas]), 1]);
-        if (atlas !== 'Enigma_Wood' && kind === 'ORM') calmMetalShade(pixels);
-        if (atlas === 'Enigma_Parts') paintSwatches(pixels, kind);
-        pixels = shrink(pixels, (kind === 'ORM' ? shadingMasks : masks)[atlas], atlas !== 'Enigma_Wood' ? settings.size : { BaseColor: 2048, ORM: 1024 }[kind]);
-      }
-      // The small format has few dark shades and turns the dark brown of the parts purple.
-      const quality = settings.precise.includes(`${atlas}_${kind}`) ? 'uastc' : settings[{ BaseColor: 'color', ORM: 'orm', Normal: 'normal' }[kind]];
-      maps[kind] = texture(`${atlas}_${kind}`, pixels, { srgb: kind === 'BaseColor', quality });
+  // `key` tells apart the plugs of the cables: they fade, so they share no material with the rest.
+  const material = async (surface, plug) => {
+    const key = plug ? `plug ${surface}` : surface;
+    if (materials[key]) return materials[key];
+    const made = materials[key] = document.createMaterial(plug ? 'Enigma_Plug' : NAMES[surface]);
+    if (surface === 'glass') return made.setBaseColorFactor([1, 1, 1, 0.12]).setRoughnessFactor(0.04).setMetallicFactor(0).setAlphaMode('BLEND');
+    if (surface === 'bulb') return made.setBaseColorFactor([1, 1, 1, 0.18]).setRoughnessFactor(0.02).setMetallicFactor(0).setAlphaMode('BLEND');
+    if (surface === 'filter') return made.setBaseColorFactor([0.004, 0.09, 0.02, 0.85]).setRoughnessFactor(0.12).setMetallicFactor(0).setAlphaMode('BLEND');
+    if (surface === 'cable') {
+      const image = (kind) => model.source.document.getRoot().listTextures().find((t) => t.getName() === `Enigma_Cable_${kind}`).getImage();
+      made.setBaseColorTexture(texture('cable_color', await resize(image('BaseColor'), 256), { srgb: true, quality: 255 }))
+        .setMetallicRoughnessTexture(texture('cable_orm', await resize(image('ORM'), 256), { srgb: false, quality: 200 }))
+        .setNormalTexture(texture('cable_normal', await resize(image('Normal'), 256), { srgb: false, quality: 'uastc' })).setMetallicFactor(0);
+    } else {
+      const { color, orm, normal } = await tile(surface);
+      made.setBaseColorTexture(color).setMetallicRoughnessTexture(orm).setNormalTexture(normal).setMetallicFactor(surface === 'metal' ? 1 : 0);
+      made.setExtras({ wear: NAMES[surface] });
     }
-    for (const key of atlas === 'Enigma_Parts' ? [atlas, 'Enigma_Plug'] : [atlas]) {
-      if (key === 'Enigma_Wood') material(key).setMetallicFactor(0); // so compression noise cannot make it metallic
-      material(key).setBaseColorTexture(maps.BaseColor).setNormalTexture(maps.Normal ?? null).setMetallicRoughnessTexture(maps.ORM).setOcclusionTexture(maps.ORM);
-    }
-  }
-  const glass = (key, color, roughness) => material(key).setBaseColorFactor(color).setRoughnessFactor(roughness).setMetallicFactor(0).setAlphaMode('BLEND');
-  glass('Glass_Window', [1, 1, 1, 0.12], 0.04);
-  glass('Glass_Bulb', [1, 1, 1, 0.18], 0.02);
-  glass('Filter_Green', [0.004, 0.09, 0.02, 0.85], 0.12);
+    made.setOcclusionTexture(wear).getOcclusionTextureInfo().setTexCoord(1);
+    return made;
+  };
 
-  // Letters: white with alpha; the colour sits in the vertices.
-  let sheet = labels.alpha, size = labels.size;
-  while (size > settings.size) { sheet = halfAlpha(sheet, size); size /= 2; }
-  const rgba = Buffer.alloc(size * size * 4, 255);
-  for (let i = 0; i < size * size; i++) rgba[i * 4 + 3] = sheet[i];
-  material('Enigma_Label').setBaseColorTexture(texture('Enigma_Label', { data: rgba, size, channels: 4 }, { srgb: true, quality: settings.label }))
-    .setAlphaMode('BLEND').setRoughnessFactor(0.5).setMetallicFactor(0);
+  const labels = buildLabels(model.source.parts.filter((part) => !/^Rotor_(Left|Middle)$/.test(part.group)));
+  const label = document.createMaterial('Enigma_Label').setAlphaMode('BLEND').setRoughnessFactor(0.5).setMetallicFactor(0)
+    .setBaseColorTexture(texture('Enigma_Label', letterSheet(labels, settings.label), { srgb: false, quality: 255 }));
 
-  const parts = solid.map((part) => 
-
-    (part.material === 'Enigma_Cable' ? simplifyTube : simplify)(part, settings.error * factor(part.id)));
-  assemble(document, [...parts, ...labels.meshes], material);
+  await assemble(document, model, labels, material, label);
+  fitTiles(document);
   await Promise.all(encoding);
-  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: settings.uvBits, quantizeColor: 8 }));
+  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 14, quantizeColor: 12, quantizationVolume: 'mesh' }));
   await save(document, `enigma-${name}.glb`);
 }
 
-function halfAlpha(alpha, size) {
-  const n = size / 2, out = new Uint8Array(n * n);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const p = 2 * y * size + 2 * x;
-    out[y * n + x] = (alpha[p] + alpha[p + 1] + alpha[p + size] + alpha[p + size + 1] + 2) >> 2;
+// Letters as distances: 0.5 on the edge, more inside. SPREAD is the distance, in final pixels, that fills the range.
+function letterSheet({ alpha, size }, target) {
+  const SPREAD = 3, k = size / target, inside = distances(alpha, size, (v) => v < 128), outside = distances(alpha, size, (v) => v >= 128);
+  const data = Buffer.alloc(target * target * 3);
+  for (let y = 0; y < target; y++) for (let x = 0; x < target; x++) {
+    let sum = 0;
+    for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const p = (y * k + j) * size + x * k + i; sum += Math.max(0, inside[p] - 0.5) - Math.max(0, outside[p] - 0.5); }
+    data.fill(Math.max(0, Math.min(255, Math.round(255 * (0.5 + sum / (k * k) / k / SPREAD / 2)))), (y * target + x) * 3, (y * target + x) * 3 + 3);
   }
-  return out;
+  return { data, size: target };
+}
+
+// Distance from every pixel to the nearest one for which test() holds.
+function distances(field, size, test) {
+  const far = 1e9, grid = Float64Array.from(field, (v) => (test(v) ? 0 : far));
+  const line = new Float64Array(size), where = new Int32Array(size), from = new Float64Array(size + 1);
+  const pass = (start, stride) => {
+    for (let i = 0; i < size; i++) line[i] = grid[start + i * stride];
+    let k = 0;
+    where[0] = 0; from[0] = -Infinity; from[1] = Infinity;
+    for (let q = 1; q < size; q++) {
+      let s;
+      do { const v = where[k]; s = (line[q] + q * q - line[v] - v * v) / (2 * q - 2 * v); } while (s <= from[k] && --k > -1);
+      where[++k] = q; from[k] = s; from[k + 1] = Infinity;
+    }
+    k = 0;
+    for (let q = 0; q < size; q++) { while (from[k + 1] < q) k++; grid[start + q * stride] = (q - where[k]) ** 2 + line[where[k]]; }
+  };
+  for (let x = 0; x < size; x++) pass(x, size);
+  for (let y = 0; y < size; y++) pass(y * size, 1);
+  return grid.map(Math.sqrt);
+}
+
+function tinted(piece) {
+  const count = piece.shape.position.length / 3, wanted = piece.surface === 'metal' || piece.surface === 'bakelite';
+  if (!wanted) return piece.shape;
+  const color = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) color.set(piece.tint, i * 3);
+  return { ...piece.shape, color };
 }
 
 // Nodes that move keep the name, place and turn they have in the source. The meshes hang below them.
-function assemble(document, parts, material) {
+async function assemble(document, { source, pieces }, labels, material, label) {
   const buffer = document.createBuffer();
+  const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const enigma = document.createNode('Enigma').setTranslation(source.rootTranslation);
   document.createScene('Enigma').addChild(enigma);
-  const meshes = {};
-  const meshOf = (part) => (part.group === 'Rotor_Right' && part.material === 'Enigma_Label' ? 'Rotor_Numbers' : part.group);
-  for (const [group, all] of Map.groupBy(parts, meshOf)) {
-    const mesh = meshes[group] = document.createMesh(group);
-    // Glass comes last, so that it is drawn over the letters.
-    const byMaterial = [...Map.groupBy(all, (part) => (group.startsWith('Cable_') && part.material === 'Enigma_Parts' ? 'Enigma_Plug' : part.material))]
-      .sort(([a], [b]) => rank(a) - rank(b));
-    for (const [key, same] of byMaterial) {
-      const joined = join(same);
-      if (!joined.index.length) continue;
-      const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
-      const primitive = document.createPrimitive().setMaterial(material(key))
-        .setIndices(accessor('SCALAR', joined.index))
-        .setAttribute('POSITION', accessor('VEC3', joined.position))
-        .setAttribute('NORMAL', accessor('VEC3', joined.normal));
-      if (!/Glass|Filter/.test(key)) primitive.setAttribute('TEXCOORD_0', accessor('VEC2', joined.uv));
-      if (joined.color) primitive.setAttribute('COLOR_0', accessor('VEC3', joined.color));
-      mesh.addPrimitive(primitive);
-    }
-  }
+  const nodes = {};
   for (const group of [BODY, ...MOVING]) {
-    const rotor = group.startsWith('Rotor_');
-    const node = document.createNode(group).addChild(document.createNode(`${group}_Mesh`).setMesh(meshes[rotor ? 'Rotor_Right' : group]));
-    if (rotor) {
-      const half = ringTurn[group] / 2;
-      node.addChild(document.createNode(`${group}_Numbers`).setMesh(meshes.Rotor_Numbers).setRotation([Math.sin(half), 0, 0, Math.cos(half)]));
-    }
+    nodes[group] = document.createNode(group);
     const at = source.groups[group];
-    if (at) node.setTranslation(at.translation).setRotation(at.rotation);
-    enigma.addChild(node);
+    if (at) nodes[group].setTranslation(at.translation).setRotation(at.rotation);
+    enigma.addChild(nodes[group]);
   }
-}
-function rank(material) { return /Glass|Filter/.test(material) ? 2 : material === 'Enigma_Label' ? 1 : 0; }
 
-// The dark shape shown while the model loads: one object, no textures, case open.
-async function buildOutline() {
-  const document = new Document();
-  const material = document.createMaterial('Enigma_Outline').setBaseColorFactor([0.03, 0.03, 0.03, 1]).setRoughnessFactor(0.6).setMetallicFactor(0);
-  const placed = [];
-  for (const part of solid) {
-    if (/^(Wiring|Lamp_|Chassis|Spindle|Entry_Disc|Reflector|Battery_Box|Bolt_)|Glass|Metal_Plain/.test(part.id)) continue;
-    const { min, max } = bounds(part.position);
-    if (Math.hypot(...max.map((v, k) => v - min[k])) < 0.012) continue; // screws and pins
-    const coarse = simplify(part, 0.8, { prune: true, textured: false });
-    if (coarse.index.length < 3) continue;
-    for (const group of part.group.startsWith('Rotor_') ? MOVING.filter((n) => n.startsWith('Rotor_')) : [part.group]) placed.push(place(coarse, source.groups[group]));
-  }
-  const mesh = join(placed.map((part) => ({ ...part, uv: new Float32Array(part.uv.length) })));
-  const buffer = document.createBuffer();
-  const primitive = document.createPrimitive().setMaterial(material)
-    .setIndices(document.createAccessor().setType('SCALAR').setArray(mesh.index).setBuffer(buffer))
-    .setAttribute('POSITION', document.createAccessor().setType('VEC3').setArray(mesh.position).setBuffer(buffer))
-    .setAttribute('NORMAL', document.createAccessor().setType('VEC3').setArray(mesh.normal).setBuffer(buffer));
-  const shape = document.createNode('Outline').setMesh(document.createMesh('Outline').addPrimitive(primitive));
-  document.createScene('Enigma').addChild(document.createNode('Enigma').setTranslation(source.rootTranslation).addChild(shape));
-  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 12, quantizeNormal: 8 }));
-  await save(document, 'enigma-outline.glb');
-}
-
-function place(part, at) {
-  if (!at) return part;
-  const [x, y, z, w] = at.rotation;
-  const turn = ([a, b, c]) => {
-    const u = [y * c - z * b + w * a, z * a - x * c + w * b, x * b - y * a + w * c];
-    return [a + 2 * (y * u[2] - z * u[1]), b + 2 * (z * u[0] - x * u[2]), c + 2 * (x * u[1] - y * u[0])];
+  const primitive = (shapes, made, clear) => {
+    const joined = join(shapes);
+    const out = document.createPrimitive().setMaterial(made).setIndices(accessor('SCALAR', joined.index))
+      .setAttribute('POSITION', accessor('VEC3', joined.position.map((v) => v / mm))).setAttribute('NORMAL', accessor('VEC3', joined.normal));
+    if (!clear) out.setAttribute('TEXCOORD_0', accessor('VEC2', joined.uv));
+    if (joined.wear) out.setAttribute('TEXCOORD_1', accessor('VEC2', joined.wear));
+    if (joined.color) out.setAttribute('COLOR_0', accessor('VEC3', joined.color));
+    return out;
   };
-  const position = part.position.slice(), normal = part.normal.slice();
-  for (let i = 0; i < position.length; i += 3) {
-    position.set(turn(position.subarray(i, i + 3)).map((v, k) => v + at.translation[k]), i);
-    normal.set(turn(normal.subarray(i, i + 3)), i);
+  // One mesh with one part per material. Glass comes last, so that it is drawn over the letters.
+  const meshOf = async (name, entries, plug) => {
+    const mesh = document.createMesh(name);
+    for (const [surface, same] of [...Map.groupBy(entries, (e) => e.surface)].sort(([a], [b]) => rank(a) - rank(b))) {
+      mesh.addPrimitive(primitive(same.map((e) => e.shape), surface === 'label' ? label : await material(surface, plug && surface !== 'cable'), CLEAR.includes(surface)));
+    }
+    return mesh;
+  };
+
+  const rotor = (group) => group.startsWith('Rotor_');
+  const fixed = pieces.filter((p) => !p.copies), sets = Map.groupBy(pieces.filter((p) => p.copies), (p) => p.name.replace(/_\d+$/, ''));
+  let rotorMesh, numbers;
+  for (const group of [BODY, ...MOVING]) {
+    if (!rotor(group) || !rotorMesh) {
+      const entries = fixed.flatMap((p) => {
+        const shape = tinted(p);
+        return p.places.filter((at) => at.group === group).map(({ matrix }) => ({ surface: p.surface, shape: placed(shape, matrix) }));
+      });
+      const letters = labels.meshes.filter((m) => m.group === (rotor(group) ? 'Rotor_Right' : group)).map((m) => ({ surface: 'label', shape: { ...m, position: m.position.map((v) => v * mm) } }));
+      if (rotor(group)) numbers = await meshOf('Rotor_Numbers', letters); else entries.push(...letters);
+      const mesh = await meshOf(rotor(group) ? 'Rotor' : group, entries, group.startsWith('Cable_'));
+      if (rotor(group)) rotorMesh = mesh;
+      else nodes[group].addChild(document.createNode(`${group}_Mesh`).setMesh(mesh));
+    }
+    if (rotor(group)) {
+      const half = ringTurn(source, group) / 2;
+      nodes[group].addChild(document.createNode(`${group}_Mesh`).setMesh(rotorMesh))
+        .addChild(document.createNode(`${group}_Numbers`).setMesh(numbers).setRotation([Math.sin(half), 0, 0, Math.cos(half)]));
+    }
   }
-  return { ...part, position, normal };
+
+  // Keys, lamps, windows and jacks: one shape, drawn 26 times by a single command.
+  const instancing = document.createExtension(EXTMeshGPUInstancing).setRequired(true);
+  for (const [name, set] of sets) {
+    const { places } = set[0];
+    const mesh = await meshOf(name, set.map((p) => ({ surface: p.surface, shape: tinted(p) })));
+    const translation = new Float32Array(places.length * 3), rotation = new Float32Array(places.length * 4);
+    places.forEach(({ matrix: m }, i) => {
+      translation.set([m[12] / mm, m[13] / mm, m[14] / mm], i * 3);
+      rotation.set(quaternion(m), i * 4);
+    });
+    const batch = instancing.createInstancedMesh().setAttribute('TRANSLATION', accessor('VEC3', translation)).setAttribute('ROTATION', accessor('VEC4', rotation));
+    nodes[places[0].group].addChild(document.createNode(`${name}_All`).setMesh(mesh).setExtension('EXT_mesh_gpu_instancing', batch));
+  }
+}
+
+// Texture places that count tiles go beyond 0..1 and could not be packed small. They are scaled into
+// that range, and the material scales them back.
+function fitTiles(document) {
+  const transform = document.createExtension(KHRTextureTransform).setRequired(true);
+  const root = document.getRoot();
+  for (const material of root.listMaterials()) {
+    const infos = [material.getBaseColorTextureInfo(), material.getMetallicRoughnessTextureInfo(), material.getNormalTextureInfo()].filter(Boolean);
+    const places = root.listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => p.getMaterial() === material).map((p) => p.getAttribute('TEXCOORD_0')).filter(Boolean);
+    if (!infos.length || !places.length || material.getName() === 'Enigma_Label') continue;
+    let widest = 1;
+    const e = [];
+    const corners = places.map((a) => [a.getMin([]).map(Math.floor), a.getMax([])]);
+    for (const [min, max] of corners) widest = Math.max(widest, Math.ceil(Math.max(max[0] - min[0], max[1] - min[1])));
+    places.forEach((a, i) => { for (let v = 0; v < a.getCount(); v++) { a.getElement(v, e); a.setElement(v, [(e[0] - corners[i][0][0]) / widest, (e[1] - corners[i][0][1]) / widest]); } });
+    for (const info of infos) info.setExtension('KHR_texture_transform', transform.createTransform().setScale([widest, widest]));
+  }
+}
+
+function quaternion(m) {
+  const trace = m[0] + m[5] + m[10];
+  const q = trace > -0.99
+    ? [m[6] - m[9], m[8] - m[2], m[1] - m[4], 1 + trace]
+    : [1 + m[0] - m[5] - m[10], m[1] + m[4], m[8] + m[2], m[6] - m[9]];
+  const l = Math.hypot(...q);
+  return q.map((v) => v / l);
+}
+
+// The rotors differ only in how far the ring of numbers is turned, so all three use the numbers of the right one.
+// A digit is known by its triangle count, its place by the step on the ring.
+function ringTurn(source, name) {
+  const STEP = (2 * Math.PI) / 26;
+  const ring = (group) => {
+    const steps = Array.from({ length: 26 }, () => 0);
+    for (const part of source.parts.filter((p) => p.group === group && p.material === 'Paint_White')) {
+      let y = 0, z = 0;
+      for (let i = 0; i < part.position.length; i += 3) { y += part.position[i + 1]; z += part.position[i + 2]; }
+      steps[(Math.round(Math.atan2(z, y) / STEP) + 26) % 26] += part.index.length;
+    }
+    return steps;
+  };
+  const from = ring('Rotor_Right'), to = ring(name);
+  const found = from.findIndex((_, k) => from.every((count, i) => count === to[(i + k) % 26]));
+  if (found < 0) throw new Error(`${name} has another ring of numbers`);
+  return found * STEP;
+}
+
+// The closed case that stands on the table in the first second: the outside of the box only.
+// Its picture is WebP, so the page needs no unpacker to show it.
+async function buildCase() {
+  const { source, pieces } = await machine({ detail: 0.25 });
+  const document = new Document();
+  document.createExtension(EXTTextureWebP).setRequired(true);
+  const buffer = document.createBuffer();
+  const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const placeOf = (group) => { const at = source.groups[group]; return at ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at.translation.map((v) => v * mm), 1] : turn('x', 0); };
+  const wood = [], fittings = [];
+  for (const piece of pieces) if (/^Case_/.test(piece.name) || (piece.name.startsWith('screw') && piece.places.some((p) => /^Case_/.test(p.group)))) {
+    if (CLEAR.includes(piece.surface) || piece.surface === 'paint') continue;
+    for (const { group, matrix } of piece.places) {
+      if (!/^Case_/.test(group) && !/^Case_/.test(piece.name)) continue;
+      const shape = placed(piece.shape, times(placeOf(group), matrix)); // turned back: closed
+      const kept = outside(shape);
+      if (!kept.index.length) continue;
+      if (piece.surface === 'wood') wood.push(kept);
+      else fittings.push(tinted({ ...piece, surface: 'metal', tint: piece.tint.map((v) => v * (piece.surface === 'metal' ? 0.9 : 0.8)), shape: kept }));
+    }
+  }
+  const picture = await sharp(`${TILES}wood_color.png`).resize(640, 640).webp({ quality: 55 }).toBuffer();
+  const mesh = document.createMesh('Case');
+  const put = (shapes, material, textured) => {
+    const joined = join(shapes);
+    const out = document.createPrimitive().setMaterial(material).setIndices(accessor('SCALAR', joined.index))
+      .setAttribute('POSITION', accessor('VEC3', joined.position.map((v) => v / mm))).setAttribute('NORMAL', accessor('VEC3', joined.normal));
+    if (textured) out.setAttribute('TEXCOORD_0', accessor('VEC2', joined.uv)); else out.setAttribute('COLOR_0', accessor('VEC3', joined.color));
+    mesh.addPrimitive(out);
+  };
+  put(wood, document.createMaterial('Case_Wood').setRoughnessFactor(0.55).setMetallicFactor(0)
+    .setBaseColorTexture(document.createTexture('case_wood').setMimeType('image/webp').setImage(picture)), true);
+  put(fittings, document.createMaterial('Case_Fittings').setRoughnessFactor(0.4).setMetallicFactor(0.75), false);
+  document.createScene('Enigma').addChild(document.createNode('Enigma').setTranslation(source.rootTranslation).addChild(document.createNode('Case').setMesh(mesh)));
+  fitTiles(document);
+  await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizeColor: 8 }));
+  await save(document, 'enigma-case.glb');
+}
+
+// Drops the faces of the closed case that look into it.
+function outside(shape) {
+  const index = [];
+  for (let t = 0; t < shape.index.length; t += 3) {
+    const v = [shape.index[t], shape.index[t + 1], shape.index[t + 2]];
+    const middle = [0, 1, 2].map((k) => v.reduce((s, i) => s + shape.position[i * 3 + k], 0) / 3);
+    const [x, y, z] = middle;
+    const inside = Math.abs(x) < 138.5 && y > 0.5 && y < 151.5 && z > -171 && z < 168.5;
+    if (!inside) index.push(...v);
+  }
+  return { ...shape, index: Uint32Array.from(index) };
 }
 
 async function save(document, file) {
   const bytes = await io.writeBinary(document);
   writeFileSync(ASSETS + file, bytes);
-  let triangles = 0;
   const table = {};
+  let triangles = 0, commands = 0;
   for (const node of document.getRoot().listNodes()) for (const p of node.getMesh()?.listPrimitives() ?? []) {
-    const n = p.getIndices().getCount() / 3;
-    triangles += n;
+    const copies = node.getExtension('EXT_mesh_gpu_instancing')?.getAttribute('TRANSLATION').getCount() ?? 1;
+    const n = (p.getIndices().getCount() / 3) * copies;
+    triangles += n; commands++;
     table[p.getMaterial().getName()] = (table[p.getMaterial().getName()] ?? 0) + n;
   }
-  const images = document.getRoot().listTextures().map((t) => [t.getName(), t.getImage().length]);
-  console.log(file, `${(bytes.length / 1e6).toFixed(2)} MB`, { triangles, textures: images.reduce((a, [, b]) => a + b, 0) });
-  console.log(table, Object.fromEntries(images));
+  const images = Object.fromEntries(document.getRoot().listTextures().map((t) => [t.getName(), Math.round(t.getImage().length / 1000)]));
+  console.log(file, `${(bytes.length / 1e6).toFixed(2)} MB`, { triangles, commands }, table, 'textures, KB:', images);
 }

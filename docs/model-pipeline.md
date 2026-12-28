@@ -1,70 +1,71 @@
 # Model pipeline
 
-How `model/Enigma_I_web.glb` becomes the three files in `site/assets/`. The source is only read, never changed.
+How the files in `site/assets/` are made. `model/Enigma_I_web.glb` is only read, never changed.
+
+The first version squeezed the source as it was. Close up it showed corners on round keys (made by the squeezing) and blurred, stretched textures (already in the source). This version keeps the layout, names and sizes of the source and draws the rest anew.
 
 ## Result
 
 Measured on the files with `node check.mjs`, unless marked otherwise.
 
-| | Source | Phone | Computer | Outline |
+| | Source | Phone | Computer | Closed case |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 3.70 MB | 7.81 MB | 0.17 MB |
-| Triangles drawn | 613,190 | 148,516 | 253,413 | 13,762 |
-| Draw commands, model only | 222 | 37 | 37 | 1 |
-| The same with the shadow pass (calculated) | 444 | 65 | 65 | 2 |
-| Textures | 12 | 12 | 12 | 0 |
-| Memory for textures (calculated) | about 820 MB | 9.9 MB | 32 MB | 0 |
+| File | 13.26 MB | 7.46 MB | 9.66 MB | 0.12 MB |
+| Triangles drawn | 613,190 | 400,922 | 576,488 | 7,259 |
+| Draw commands, model only | 222 | 57 | 57 | 2 |
+| Textures | 12 | 17 | 17 | 1 |
+| Memory for textures (calculated) | about 820 MB | 17 MB | 25 MB | 2 MB |
 
-Texture memory is calculated for a GPU that reads ETC2 and ASTC. A GPU that turns every texture into a one byte per pixel format needs up to twice as much.
+Texture memory is calculated for a GPU that reads ETC2 and ASTC. The site turns shadows off for lamps and jacks.
 
 ## Build
 
 ```sh
 cd tools/model
 npm install
-KTX=/path/to/ktx node build.mjs            # all files, or: mobile | desktop | outline
+pip install numpy pillow bpy               # bpy is Blender as a Python package, 5.3 was used
+python3 surfaces.py                        # materials, about 20 seconds; downloads the oak photograph once
+KTX=/path/to/ktx node build.mjs            # all files, or: mobile | desktop | case
 node check.mjs                             # contract and numbers
 node compare.mjs mobile home,rotors lit    # pictures next to the source, needs Playwright
 ```
 
-`ktx` comes from [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4.2. Encoded textures are kept in `out/`, so later builds are fast.
-`hidden.json` is made by `node visibility.mjs` (needs Playwright, about 2.5 minutes). Run it again only if the source or the camera limits change.
+`ktx` comes from [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4.2. Baking takes one to two minutes per version. Finished textures and bakes are kept in `out/`, so later builds are fast.
 
 ## What each step does
 
-1. **Cut into parts** (`source.mjs`). 1,895 pieces, each with the group it moves with.
-2. **Text** (`labels.mjs`). Letters were 168 thousand triangles. Each line is now a flat patch at the same height with a shared alpha texture; rotor numbers follow the curve of the ring. Colour is in the vertices.
-3. **Hidden surfaces** (`visibility.mjs`). Every triangle is drawn in its own colour from 1,596 camera places and lid positions. Only triangles that stay unseen together with everything two rings around them go. Cables stay whole because of their shadow.
-4. **Fewer triangles** (`simplify.mjs`). Per part, with a limit in millimetres: 0.085 for the phone, 0.04 for the computer. Wires, lamps, glass and cables take 1.5 to 2.5 times more, the springs under the keys 6 times.
-   The usual way, keeping every texture seam, removed little and left streaks. So the shape is simplified alone, then shading is made from the new shape (large faces count for more, which keeps panels flat) and texture places are taken from the flat projection of each atlas piece.
-5. **Plain colours**. Bare metal and wires moved into free places of the parts atlas and need no draw commands of their own.
-6. **Textures** (`textures.mjs`). Only pixels that lie on a visible surface are averaged; empty ones are filled from their neighbours, so black gaps do not bleed into edges.
-7. **Join** (`build.mjs`). One mesh per material inside each moving group. The three rotors share one mesh; only the ring of numbers is turned.
+1. **Read** (`source.mjs`). The source is cut into 1,895 parts, each with the group it moves with.
+2. **Draw anew** (`redesign.mjs`, `shapes.mjs`). Keys, lamp windows, bulbs, jacks, slotted screws, rotors, reflector and entry disc are new shapes with real bevels. The other parts stay and lose only triangles that move the surface by less than 0.05 mm (phone) or 0.03 mm (computer) (`simplify.mjs`).
+3. **Materials** (`surfaces.py`). Paint, metal, bakelite and wood are small squares that repeat without a seam. They give 6 to 50 pixels per millimetre. The wood is a photograph of real oak: [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01), Poly Haven, CC0.
+4. **Wear** (`bake.mjs`, `bake.py`). Blender bakes one shared picture: red is shade between parts, green lies along rubbed edges, blue lies in corners where dirt gathers.
+5. **Text** (`labels.mjs`). Each line is a flat patch. The texture holds the distance to the edge of the letters, so they stay clean at any size.
+6. **Join** (`build.mjs`). One mesh per material inside each moving group. Keys, windows, bulbs and jacks are stored once and drawn 26 times by one command (`EXT_mesh_gpu_instancing`). The three rotors share one mesh.
+
+The site finishes the look in `site/js/surface.js`: it mixes in worn edges and dirt, cuts out the letters and gives glass its bright rim. Without this file the letters are not readable.
 
 ## Decisions
 
+- **Repeating materials instead of one big atlas.** An atlas sharp enough for a close view of everything would need hundreds of megabytes on the video card.
+- **Round things are drawn once and copied (technique 4).** So a key can have 48 sides on phones and 72 on computers, and the file barely grows.
+- **The red cylinders of the rotors are gone.** They cut into the ratchet. In their place is a flat spring that holds the ring, with a red mark. This is a simplified reading of the real part, not a museum copy.
+- **Worn edges are broken up by the pattern of the material.** Otherwise they look like a painted line.
+- **Plugs and cables have materials of their own.** They bend and dissolve when the front closes.
+- **No baked light (technique 3).** The lid, flap and cover move and the lamp switches on, so painted shadows would stay in the wrong place. Shade between parts is baked, because it depends little on the lamp.
 - **Meshopt, not Draco.** Its decoder is about a tenth of the size and unpacks faster.
-- **ETC1S for most textures, UASTC where it shows.** ETC1S has few dark shades and turned the dark brown of `Enigma_Parts` purple. On the computer its shading map is UASTC too.
-- **Wood colour is stretched to the full range** and the material holds the factors that undo it. Otherwise the 32 steps of ETC1S stain it. Wood is also set to non-metal in the material, so compression noise cannot make it metallic.
-- **No normal map for the wood.** Compressed, its fine pores turned into dark squares on the side walls. The colour map already shows the grain, so it looks slightly softer than the source very close up. UASTC at 1024 on the computer was tried: dark dots stayed and the file grew to 8.14 MB.
-- **Contact dirt is left out of the shading maps.** It lies where parts touch and crept out as torn light patches around the red screw caps.
-- **Wood colour is 2048 on phones too.** It covers most of the picture. Other phone textures are 1024.
-- **No baked light (technique 3).** The lid, flap and cover move and the lamp switches on in the intro, so painted shadows would stay in the wrong place. Contact shading (AO) from the source is kept, it depends little on the lamp.
-- **No new normal maps (technique 2).** The source maps are kept for paint, parts and cables, and the shapes changed by less than 0.1 mm.
-- **No instancing (technique 4).** Keys, lamps and sockets do not move on their own in this version, so joining them costs fewer commands. The rotors do share one mesh.
-- **One-sided materials.** The source was two-sided, and the dark inside of walls showed at edges as dotted lines.
-- **Rougher wood.** The source was evenly half glossy (0.46 to 0.51), which looked like plastic in cold light. Now around 0.6. Raising the contrast of the grain as well was tried and dropped: it made light spots on the open front in cold light.
-- **Plain transparent glass** instead of refraction.
+- **ETC1S for colour, UASTC for relief.** Small-format relief shows blocks in reflections.
+- **The closed case uses WebP**, so the first second needs no texture unpacker.
+- **One-sided materials.** Two-sided walls showed their dark inside at edges as dotted lines.
 
 ## Nodes and materials
 
-`Enigma` holds `Body` (everything fixed) and the moving nodes of the model contract, with the places and turns of the source. Meshes hang below them as `<name>_Mesh`, and `<name>_Numbers` on rotors. The scale of those lower nodes belongs to the compression, so move only the upper ones.
+`Enigma` holds `Body` (everything fixed) and the moving nodes of the model contract, with the places and turns of the source. Meshes hang below them as `<name>_Mesh`, `<name>_Numbers` on rotors and `<name>_All` for copies. The scale of those lower nodes belongs to the compression, so move only the upper ones.
 
-New materials: `Enigma_Label` (text, transparent, needs no shadow) and `Enigma_Plug` (looks like `Enigma_Parts`, but only on cables, so it can fade with them). Draw glass after labels.
+Materials: `Enigma_Wood`, `Enigma_Paint`, `Enigma_Metal`, `Enigma_Bakelite`, `Enigma_Cable`, `Enigma_Plug` (two of them, resin and metal), `Enigma_Label`, `Glass_Window`, `Glass_Bulb`, `Filter_Green`. The colour of metal and bakelite sits in the vertices.
+
+`enigma-case.glb` has the root `Enigma` with one mesh `Case`: only the outside of the closed box, in the same place and size.
 
 ## Known limits
 
-- Very close, the grain of the black paint is softer on phones than in the source.
-- Undersides of the plugs are missing. No allowed camera place shows them.
-- Triangle removal assumes the present camera limits. If the camera may go lower or closer, run `visibility.mjs` again.
-- Pressing single keys or lighting single lamps needs another grouping in `build.mjs`.
+- The model is two to three times heavier for the video card than the first version. It has not been measured on a real phone.
+- Springs under the keyboard plate are left out: nobody can see them.
+- Pressing single keys: a key is one copy in `Key_All`, its letter is part of the shared text, so letters would need to become copies too.

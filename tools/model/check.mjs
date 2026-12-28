@@ -15,6 +15,7 @@ const sourceBox = (group) => bounds(source.parts.filter((p) => p.group === group
 function builtBox(node) {
   const points = [];
   for (const child of node.listChildren()) {
+    if (child.getExtension('EXT_mesh_gpu_instancing')) continue; // stands inside the box of its group
     const [m, e] = [child.getMatrix(), []];
     for (const p of child.getMesh()?.listPrimitives() ?? []) {
       const a = p.getAttribute('POSITION');
@@ -27,13 +28,13 @@ function builtBox(node) {
   return bounds(points);
 }
 
-for (const name of ['mobile', 'desktop', 'outline']) {
+for (const name of ['mobile', 'desktop']) {
   const path = new URL(`../../site/assets/enigma-${name}.glb`, import.meta.url).pathname;
   const root = (await io.read(path)).getRoot();
   const nodes = Object.fromEntries(root.listNodes().map((n) => [n.getName(), n]));
   let triangles = 0, commands = 0, shadow = 0;
   for (const node of root.listNodes()) for (const p of node.getMesh()?.listPrimitives() ?? []) {
-    triangles += p.getIndices().getCount() / 3;
+    triangles += (p.getIndices().getCount() / 3) * (node.getExtension('EXT_mesh_gpu_instancing')?.getAttribute('TRANSLATION').getCount() ?? 1);
     commands++;
     if (p.getMaterial().getAlphaMode() === 'OPAQUE') shadow++;
   }
@@ -41,14 +42,13 @@ for (const name of ['mobile', 'desktop', 'outline']) {
   let memory = 0;
   for (const t of root.listTextures()) {
     const [w, h] = t.getSize(), view = Buffer.from(t.getImage());
-    const uastc = view.readUInt32LE(44) === 2, alpha = t.getName() === 'Enigma_Label';
-    memory += (w * h * (uastc || alpha ? 1 : 0.5) * 4) / 3;
+    const uastc = view.readUInt32LE(44) === 2;
+    memory += (w * h * (uastc ? 1 : 0.5) * 4) / 3;
     if (view.readUInt32LE(40) < Math.log2(w)) problems.push(`${name}: ${t.getName()} has no mip levels`);
   }
   console.log(name, { MB: +(statSync(path).size / 1e6).toFixed(2), triangles, commands, withShadow: commands + shadow, textures: root.listTextures().length, textureMemoryMB: +(memory / 1e6).toFixed(1) });
 
   if (!nodes.Enigma) problems.push(`${name}: no root Enigma`);
-  if (name === 'outline') continue;
   let worst = 0;
   for (const group of MOVING) {
     const node = nodes[group], want = source.groups[group];

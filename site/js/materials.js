@@ -1,36 +1,40 @@
 // Look of the model's materials, by their names in the GLB.
 import * as THREE from 'three';
+import { addWear, rimGlass, sharpenLetters } from './surface.js';
 
 // Real refraction renders the scene twice. Thin glass looks the same as a nearly clear
 // surface that only reflects (docs/3d-notes.md.md, item 11).
 const GLASS = {
-  Glass_Window: { color: 0xffffff, opacity: 0.12, roughness: 0.06 },
-  Glass_Bulb: { color: 0xffe9c4, opacity: 0.3, roughness: 0.08 },
+  Glass_Window: { color: 0xffffff, opacity: 0.06, roughness: 0.06 },
+  Glass_Bulb: { color: 0xfff1dc, opacity: 0.07, roughness: 0.05 },
   Filter_Green: { color: 0x0c3319, opacity: 0.82, roughness: 0.2 },
 };
 
-export function tuneMaterials(root, { outline = false } = {}) {
+export function tuneMaterials(root) {
   const glass = new Map();
+  const tuned = new Set();
   root.traverse((object) => {
     if (!object.isMesh) return;
     const { material } = object;
     const look = GLASS[material.name];
-    object.castShadow = !outline && !look && material.name !== 'Enigma_Label';
-    object.receiveShadow = !outline;
-    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 4;
-    if (outline) {
-      // As bright on the edges as the real one in the same light, so the swap goes unnoticed.
-      material.color.set(0x76716a);
-      material.roughness = 0.6;
-      material.metalness = 0;
-    } else if (look) {
+    // Lamps and jacks stand deep or flat: their shadows are not seen, only paid for.
+    object.castShadow = !look && material.name !== 'Enigma_Label' && !/^(Bulb|Jack)/.test(object.name || object.parent.name);
+    object.receiveShadow = true;
+    if (look) {
       if (!glass.has(material.name)) {
         glass.set(material.name, Object.assign(new THREE.MeshStandardMaterial({
           ...look, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 2.2,
         }), { name: material.name }));
+        if (material.name.startsWith('Glass_')) rimGlass(glass.get(material.name), material.name === 'Glass_Bulb' ? 0.55 : 0.3);
       }
       object.material = glass.get(material.name);
       object.renderOrder = 2; // over the lettering, which is transparent too
+      return;
     }
+    if (tuned.has(material)) return;
+    tuned.add(material);
+    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = 4;
+    if (material.name === 'Enigma_Label') sharpenLetters(material);
+    else addWear(material);
   });
 }
