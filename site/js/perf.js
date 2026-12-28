@@ -5,9 +5,11 @@ const SECONDS = 6;
 export async function measure(viewer) {
   const times = [];
   const collect = (time) => times.push(time);
+  const timer = timeGraphics(viewer.renderer);
   viewer.frameListeners.add(collect);
   await viewer.spinOnce(SECONDS);
   viewer.frameListeners.delete(collect);
+  const graphics = await timer.stop();
 
   const gaps = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => b - a);
   const slowest = gaps.slice(0, Math.max(1, Math.round(gaps.length / 100)));
@@ -18,6 +20,9 @@ export async function measure(viewer) {
   return [
     ['Average frame rate', `${Math.round(1000 / mean(gaps))} fps`],
     ['Slowest 1% of frames', `${Math.round(1000 / mean(slowest))} fps`],
+    // The work, and with it the heat, is roughly the time per frame times the frame rate.
+    ['Graphics card per frame', graphics ? `${graphics.toFixed(1)} ms` : 'not reported'],
+    ['Graphics card busy', graphics ? `${Math.round(graphics * (1000 / mean(gaps)) / 10)}%` : 'not reported'],
     ['Draw calls', calls.toLocaleString('en')],
     ['Triangles', triangles.toLocaleString('en')],
     ['Texture memory', megabytes(textureBytes)],
@@ -25,6 +30,32 @@ export async function measure(viewer) {
     ['Model ready after', readyAfter ? `${(readyAfter / 1000).toFixed(1)} s` : 'not reported'],
     ['Canvas', `${width} × ${height}`],
   ];
+}
+
+// Asks the graphics card how long it worked on each picture. Not every browser tells.
+function timeGraphics(renderer) {
+  const gl = renderer.getContext();
+  const extension = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (!extension) return { stop: async () => 0 };
+  const draw = renderer.render;
+  const queries = [];
+  renderer.render = (...scene) => {
+    const query = gl.createQuery();
+    gl.beginQuery(extension.TIME_ELAPSED_EXT, query);
+    draw.apply(renderer, scene);
+    gl.endQuery(extension.TIME_ELAPSED_EXT);
+    queries.push(query);
+  };
+  return {
+    async stop() {
+      renderer.render = draw;
+      await new Promise((resolve) => { setTimeout(resolve, 500); }); // the last answers come late
+      const valid = !gl.getParameter(extension.GPU_DISJOINT_EXT);
+      const times = queries.filter((query) => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)).map((query) => gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6).sort((a, b) => a - b);
+      queries.forEach((query) => gl.deleteQuery(query));
+      return valid && times.length ? times[times.length >> 1] : 0;
+    },
+  };
 }
 
 // Numbers that do not depend on the speed of the device. Calls and triangles are those of the

@@ -14,7 +14,13 @@ const reducedMotion = { matches: new URLSearchParams(location.search).has('calm'
 const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.047 };
 const STEADY_FRAMES = 6; // even frames in a row before the case may open
 const REHEARSAL_TRIANGLES = 60000; // new ones per frame
-const DUST_SETTLES = 4; // seconds the dust keeps drifting after the last movement
+const DUST_SETTLES = 1.5; // seconds the dust keeps drifting after the last movement
+// Drawing is what heats a phone. Fast screens ask for 120 pictures a second at 3 pixels per point;
+// in movement the eye sees no gain in that. The still picture is always drawn in full.
+const SMOOTH = 60; // pictures per second while something moves; screens between 60 and 120 keep their own pace
+const DRIFT = 30; // while only the dust moves
+const MOVING_DENSITY = 2;
+const CALM = 120; // ms without movement before the full density comes back
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
@@ -62,6 +68,13 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let effects = true;
   let frame = 0;
   let last = 0;
+  let saving = true; // false: every frame of the screen in full density, for comparison
+  let density = renderer.getPixelRatio();
+  let ticks = 0; // refreshes of the screen since the last picture
+  let tickTime = 0;
+  let busyTime = -Infinity;
+  let drifting = false;
+  const gaps = []; // ms between refreshes, the latest few
   let freeAspect = 1; // of the part of the stage the menu leaves free
   let flight = null;
   let rotorView = false;
@@ -98,6 +111,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     const from = currentView();
     const to = { ...view, distance: view.distance ?? homeDistance() };
     to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta)); // short way round
+    drifting = false;
     flight = { from, to, progress: 0, seconds: reducedMotion.matches ? 0.001 : seconds };
     invalidate();
   }
@@ -238,8 +252,28 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (active && onScreen && !frame) frame = requestAnimationFrame(draw);
   }
 
+  // Skips refreshes of the screen that need no new picture. Whole steps keep the movement even.
+  function isDue(time) {
+    const gap = time - tickTime;
+    tickTime = time;
+    ticks += 1;
+    if (!last || gap > 100) return true; // the first picture after a rest comes at once
+    gaps.push(gap);
+    if (gaps.length > 9) gaps.shift();
+    if (!saving) return true;
+    const refresh = 1000 / gaps.toSorted((a, b) => a - b)[gaps.length >> 1];
+    return ticks >= (drifting ? Math.round(refresh / DRIFT) : Math.floor(refresh / SMOOTH + 0.1));
+  }
+
+  // Resizing empties the canvas, so this is only for the moment right before drawing.
+  function setDensity(wanted) {
+    if (renderer.getPixelRatio() !== wanted) renderer.setPixelRatio(wanted);
+  }
+
   function draw(time) {
     frame = 0;
+    if (!isDue(time)) return invalidate();
+    ticks = 0;
     const dt = last ? Math.min((time - last) / 1000, 0.05) : 1 / 60;
     last = time;
     updateIntro(dt);
@@ -259,13 +293,18 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
     if (reducedMotion.matches && !intro) dustTime = 0;
     if (!effects) dustTime = 0;
-    if (dustTime) room.moveDust(dt * Math.min(1, dustTime / 2));
+    if (dustTime) room.moveDust(dt * Math.min(1, dustTime / DUST_SETTLES));
+    const busy = Boolean(moving || turned || flight || glide || spin || intro);
+    if (busy || trail) busyTime = time; // a resting finger may move again at any moment
+    drifting = !busy && !trail;
+    setDensity(saving && time - busyTime < CALM ? Math.min(density, MOVING_DENSITY) : density);
     if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
     renderer.domElement.style.visibility = '';
     placePoints();
     for (const listener of frameListeners) listener(time);
-    if (moving || turned || flight || spin || intro || dustTime) invalidate();
+    const sharp = renderer.getPixelRatio() === density;
+    if (busy || dustTime || (!sharp && !trail)) invalidate();
     else last = 0;
   }
 
@@ -362,9 +401,10 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }, true);
   stage.addEventListener('wheel', () => { flight = null; }, { capture: true, passive: true });
   controls.addEventListener('start', () => { trail = []; stage.classList.add('rotating'); invalidate(); });
-  controls.addEventListener('end', () => { stage.classList.remove('rotating'); startGlide(); });
+  controls.addEventListener('end', () => { stage.classList.remove('rotating'); startGlide(); invalidate(); });
   controls.addEventListener('change', () => {
     viewMoved = true;
+    drifting = false; // the finger does not wait for the slow pace of the dust
     if (trail) {
       const { theta, phi } = currentView();
       trail.push({ time: performance.now(), theta, phi });
@@ -547,8 +587,9 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     changed();
   }
 
-  function setQuality({ pixelRatio, shadows, effects: showEffects }) {
-    if (pixelRatio !== undefined) renderer.setPixelRatio(Math.min(pixelRatio, 3));
+  function setQuality({ pixelRatio, shadows, effects: showEffects, saving: save }) {
+    if (save !== undefined) saving = save;
+    if (pixelRatio !== undefined) density = Math.min(pixelRatio, 3);
     if (shadows !== undefined) {
       room.setShadows(shadows);
       renderer.shadowMap.needsUpdate = true;
@@ -584,12 +625,14 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     },
     // One picture from a given place, for screenshots.
     still({ target, ...view }) {
+      setDensity(density);
       place({ ...view, target: new THREE.Vector3(...target) });
       controls.update();
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
     },
     stillRotors() {
+      setDensity(density);
       place(ROTOR_VIEW);
       controls.update();
       room.setFill(machine.now.cover);
