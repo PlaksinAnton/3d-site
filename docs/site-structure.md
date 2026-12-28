@@ -14,7 +14,8 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/viewer.js` | Renderer, camera, controls, points on the model, render on demand. |
 | `site/js/gestures.js` | Tells a tap from a rotation. |
 | `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
-| `site/js/room.js` | Table, lamp, cold light from behind, reflections, blurred room, dust. |
+| `site/js/room.js` | Lamp and its swinging, cold light from behind, reflections, blurred room, dust. |
+| `site/js/table.js` | Table of seven planks with frame and legs, floor, dark contact line under the case. |
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
 | `site/js/materials.js` | Look of the model's materials, by name. |
 | `site/js/stand-in.js` | The closed case as two plain boxes, there from the first frame. |
@@ -31,7 +32,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 
 ## Model contract
 
-- Metres, Y up, front towards +Z. Root `Enigma`, raised 0.004 m. The table top is y = 0.
+- Metres, Y up, front towards +Z. Root `Enigma` stands on the table top, y = 0.
 - `machine-state.js` needs `Case_Lid`, `Case_Flap`, `Cover`, `Cable_1`..`Cable_6`, `Rotor_Left`, `Rotor_Middle`, `Rotor_Right`.
 - Closed is rotation.x = 0. Open is -105° (`Case_Lid`), 90° (`Case_Flap`), -100° (`Cover`). A rotor step is 2π/26.
 - Cable materials are used only by the cables: `cables.js` adds the bending and dissolving to them.
@@ -55,8 +56,11 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 
 - The intro needs no files to start. CSS shows a small picture of the first frame, then the canvas draws the same: a plain closed case from `stand-in.js`. `enigma-case.glb` replaces it. The lamp goes on when the model is there or that light case, and only the real model opens.
 - Under the finger the view follows without any damping. The glide starts only after release (`GLIDE` in `viewer.js`).
+- While it waits for the model, the lamp swings on its cord and the view drifts a little. The swinging fades out before the real model takes the place of the light case.
+- The model is drawn in small portions into one pixel before it is shown (`rehearse`). Without that the first frame took over two seconds in the test browser, exactly when the case began to open.
+- Everything opens lid first, front a moment later. A rotor is a wheel on a spring: it speeds up, runs slightly past the letter and settles in the notch.
 - The flap waits until the cables are completely gone, and they come back only when it lies flat.
-- The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Before a public launch pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
+- The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Movements of the machine do the same (`reducedMotion` at the top of `viewer.js`); `?calm` shows the other behaviour. Before a public launch use the media query there and pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
 - Taps and hidden points are tested against simple boxes (`hit-areas.js`), never against the model's triangles.
 - After a lost graphics context the reflections and shadows are rendered again (`webglcontextrestored` in `viewer.js`).
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.

@@ -225,8 +225,8 @@ export function createTable() {
   top.castShadow = top.receiveShadow = true;
   const underCase = contact(0.28, 0.336);
   underCase.position.z = -0.002;
-  const underFlap = contact(0.28, 0.106);
-  underFlap.position.z = 0.224;
+  const underFlap = contact(0.28, 0.099);
+  underFlap.position.z = 0.2105;
   underFlap.visible = false;
   const floor = createFloor();
   const group = new THREE.Group();

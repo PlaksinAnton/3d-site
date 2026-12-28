@@ -14,7 +14,6 @@ const reducedMotion = { matches: new URLSearchParams(location.search).has('calm'
 const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.047 };
 const STEADY_FRAMES = 6; // even frames in a row before the case may open
 const REHEARSAL_TRIANGLES = 60000; // new ones per frame
-const SINK = 0.0035; // the wood of the case hung this far above the table
 const DUST_SETTLES = 4; // seconds the dust keeps drifting after the last movement
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
@@ -22,7 +21,7 @@ const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25
 // Points on the model: node they follow, place on that node, and what a tap does.
 const POINTS = [
   { id: 'lid', on: 'Case_Lid', at: [0.06, 0, 0.349], atClosed: [0, 0.047, 0.17], open: 'Open lid', close: 'Close lid' },
-  { id: 'flap', on: 'Case_Flap', at: [-0.08, 0.055, 0.001], open: 'Open front', close: 'Close front' },
+  { id: 'flap', on: 'Case_Flap', at: [-0.08, 0.057, 0.01], open: 'Open front', close: 'Close front' },
   { id: 'cover', on: 'Cover', at: [-0.085, 0.003, 0.13], open: 'Lift cover', close: 'Lower cover', when: (now) => now.lid > 0.6 },
   { id: 'rotors', on: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
@@ -518,7 +517,6 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
 
   // A light model of the closed case, good enough to be seen under the lamp.
   async function setCase(root) {
-    root.position.y = -SINK;
     tuneMaterials(root);
     await warmUp(root);
     if (model) return; // the real one was faster
@@ -531,7 +529,6 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   async function setMachine(root) {
-    root.position.y = -SINK;
     tuneMaterials(root);
     machine.bind(root); // before the shaders are compiled: it changes those of the cables
     await warmUp(root);
