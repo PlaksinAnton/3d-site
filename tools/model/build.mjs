@@ -7,6 +7,7 @@ import { meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { BODY, MOVING } from './source.mjs';
+import { NOTCH_AT, WINDOW } from '../../site/js/stroke.js';
 import { SPREAD, buildLabels } from './labels.mjs';
 import { bakeWear } from './bake.mjs';
 import { GROUPS, machine } from './redesign.mjs';
@@ -178,7 +179,7 @@ async function assemble(document, { source, pieces }, labels, material, label, e
 
   const rotor = (group) => /^Rotor_(Left|Middle|Right)$/.test(group);
   const fixed = pieces.filter((p) => !p.copies), sets = Map.groupBy(pieces.filter((p) => p.copies), (p) => p.name.replace(/_\d+$/, ''));
-  let rotorMesh, numbers;
+  let rotorMesh;
   const rimMesh = await meshOf('Rotor_Rim', fixed.filter((p) => p.places[0].group === 'Rim').map((p) => ({ surface: p.surface, shape: tinted(p) })));
   for (const group of groups) {
     if (!rotor(group) || !rotorMesh) {
@@ -187,14 +188,17 @@ async function assemble(document, { source, pieces }, labels, material, label, e
         return p.places.filter((at) => at.group === group).map(({ matrix }) => ({ surface: p.surface, shape: placed(shape, matrix) }));
       });
       const letters = labels.meshes.filter((m) => m.group === (rotor(group) ? 'Rotor_Right' : group)).map((m) => ({ surface: m.engraved ? 'engraving' : 'label', shape: { ...m, position: m.position.map((v) => v * mm) } }));
-      if (rotor(group)) numbers = await meshOf('Rotor_Numbers', letters); else entries.push(...letters);
+      if (!rotor(group)) entries.push(...letters);
       if (!entries.length) continue; // a point where another part is fixed
       const mesh = await meshOf(rotor(group) ? 'Rotor' : group, entries, group.startsWith('Cable_'));
       if (rotor(group)) rotorMesh = mesh;
       else nodes[group].addChild(document.createNode(`${group}_Mesh`).setMesh(mesh));
     }
     if (rotor(group)) {
-      const half = ringTurn(source, group) / 2, notch = notchTurn(group) / 2;
+      const ring = ringTurn(source, group) + WINDOW, half = ring / 2, notch = notchTurn(group) / 2;
+      // The ring turns with its numbers; the marks on the body do not, so they are turned back.
+      const marks = (part, turned) => labels.meshes.filter((m) => m.group === part).map((m) => ({ surface: 'engraving', shape: placed({ ...m, position: m.position.map((v) => v * mm) }, turn('x', turned)) }));
+      const numbers = await meshOf(`${group}_Numbers`, [...marks('Rotor_Right', 0), ...marks(`${group}:marks`, -ring)]);
       nodes[group].addChild(document.createNode(`${group}_Mesh`).setMesh(rotorMesh))
         .addChild(document.createNode(`${group}_Numbers`).setMesh(numbers).setRotation([Math.sin(half), 0, 0, Math.cos(half)]))
         .addChild(document.createNode(`${group}_Rim`).setMesh(rimMesh).setRotation([Math.sin(notch), 0, 0, Math.cos(notch)]));
@@ -246,11 +250,11 @@ function quaternion(m) {
   return q.map((v) => v / l);
 }
 
-// The notch lies at Y on rotor I, at M on II and at D on III, says the museum. The windows show 05, 14 and 22 at
-// rest, and higher numbers lie further back.
+// The notch lies at Y on rotor I, at M on II and at D on III, says the museum. It meets the pawl eight letters
+// earlier, while the window shows Q, E or V. At rest the windows show 05, 14 and 22; higher numbers lie further back.
 function notchTurn(group) {
-  const [letter, shown] = { Rotor_Left: [25, 5], Rotor_Middle: [13, 14], Rotor_Right: [4, 22] }[group];
-  return (-(letter - shown) * 2 * Math.PI) / 26;
+  const [last, shown] = { Rotor_Left: [17, 5], Rotor_Middle: [5, 14], Rotor_Right: [22, 22] }[group];
+  return NOTCH_AT - ((last - shown) * 2 * Math.PI) / 26;
 }
 
 // The rotors differ only in how far the ring of numbers is turned, so all three use the numbers of the right one.

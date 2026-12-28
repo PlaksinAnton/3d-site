@@ -10,8 +10,8 @@ Measured on the files with `node check.mjs desktop mobile`, unless marked otherw
 
 | | Source | Phone | Computer | Closed case |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 5.83 MB | 22.95 MB, 23.89 with levels | 0.23 MB |
-| Triangles drawn | 613,190 | 362,412 | 1,548,045 | 31,968 |
+| File | 13.26 MB | 5.83 MB | 23.00 MB, 23.94 with levels | 0.23 MB |
+| Triangles drawn | 613,190 | 362,412 | 1,527,141 | 31,968 |
 | Draw commands, model only | 222 | 57 | 102 | 4 |
 | Textures | 12 | 17 | 24 | 3 |
 | Memory for textures (calculated) | about 820 MB | 14 MB | 70 MB | 4 MB |
@@ -82,6 +82,17 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 - **Relief is packed tighter** (longer dictionary, `textures.mjs`), which paid for the new parts.
 - **Torn flat faces are mended before baking** (`mend` in `bake.py`). Blender leaves out very thin triangles when it unfolds, and lines of wear ran across the cover.
 
+## A press of a key
+
+`keyStroke(t, z)` in `site/js/stroke.js` gives every angle for `t` from 0 to 1; `z` is the row of the key (78, 98, 118). The parts are drawn from the same numbers, so pawl and tooth meet.
+
+- A key first closes a gap of 1 mm to the frame, then pushes it down by 4.6°. The rows go down by 8.2, 9.8 and 11.4 mm.
+- The right pawl takes its rotor at every press. The others slide on the rim of the rotor to their right (`slide`) and take a tooth only over its notch (`pawl`); then that right neighbour moves along too, which is the double step.
+- The pawl pushes a rotor over the crest of its thumbwheel, half a step. The sprung roller pulls it into the next hollow.
+- From left to right the rotors are I, II, III. They pass the step on when their window shows 17 (Q), 5 (E) and 22 (V). At rest the windows show 05, 14 and 22, so the very first press also turns the middle rotor.
+- **The windows lie 18° before the top of the rotors**, measured on photographs. Only so do the letters of the notches (Y, M, D) meet the pawls at Q, E and V.
+- The cables join A-M, F-T, W-X, G-O, K-L and B-S.
+
 ## Nodes and materials
 
 `Enigma` holds `Body` (everything fixed) and the moving nodes of the model contract, with the places and turns of the source, except the hinge of the front and the height of the whole. Meshes hang below them as `<name>_Mesh`, `<name>_Numbers` on rotors and `<name>_All` for copies. The scale of those lower nodes belongs to the compression, so move only the upper ones.
@@ -96,7 +107,10 @@ New nodes, all without a turn of their own, so rotation 0 is the closed case at 
 | `Lid_Stay_L`, `Lid_Stay_R` with `_Joint` | `Enigma` | Lower bars, 78 mm. |
 | `Lid_Stay_L_Top`, `Lid_Stay_R_Top` | `Case_Lid` | Upper bars, 78 mm. |
 | `Detent_*` with `Roller_*` | `Inside` | Levers behind the thumbwheels, up to 5.5° (`leverSwing` in `stepping.mjs`). |
-| `Step_Frame` > `Stepper` > `Pawl_*` | `Inside` | Frame under the keys, low shaft, pawls. Not animated yet. |
+| `Step_Frame` > `Stepper` > `Pawl_*` | `Inside` | Frame under the keys, low shaft, pawls. `Stepper` has no turn of its own. |
+| `Key_All`, `KeyPress_All` | `Body`, `Inside` | 26 copies each: the key, and the rod with the black foot under it. Both go down by `drop`. |
+| `KeyStrip_All` | `Inside` | 26 brass strips. Each copy turns about its own origin by `strip`. |
+| `Key_Letters` | `Enigma` | The letters of the keys, 26 flat patches in one shape. Each goes down with the key it lies on. |
 | `Release_Lever` | `Inside` | Lever at the reflector. Not animated. |
 
 Materials: `Enigma_Wood`, `Enigma_EndGrain`, `Enigma_Paint`, `Enigma_Metal`, `Enigma_Satin`, `Enigma_Bakelite`, `Enigma_Enamel` (the shield over the rotors: pictures of the bakelite, worn like paint), `Enigma_Cable`, `Enigma_Wire`, `Enigma_Plug` (two of them, resin and metal), `Enigma_Label`, `Enigma_Engraving`, `Glass_Window`, `Glass_Bulb`, `Filter_Green`. The colour of metal, satin, bakelite and wires sits in the vertices.
@@ -106,5 +120,4 @@ Materials: `Enigma_Wood`, `Enigma_EndGrain`, `Enigma_Paint`, `Enigma_Metal`, `En
 ## Known limits
 
 - The computer version draws about six times more triangles than the first model on phones. It has not been measured on a real phone.
-- Springs under the keyboard plate are left out: nobody can see them.
-- Pressing single keys: a key is one copy in `Key_All`, its letter is part of the shared text, so letters would need to become copies too.
+- The springs on the stems of the keys do not shorten when a key goes down: nobody can see them.

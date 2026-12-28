@@ -23,7 +23,7 @@ for o in sorted(copies, key=lambda o: o.name):
 
 def density(name):
     """How sharp the picture is on a part: less for what lies deep inside or shows no wear."""
-    if name.startswith(('Chassis', 'In_', 'UnderKey', 'Battery', 'Letter_Film', 'Film_Back', 'Lamp_Mask', 'Plugboard_Enigma_Parts')):
+    if name.startswith(('Chassis', 'In_', 'UnderKey', 'KeyPress', 'KeyStrip', 'Battery', 'Letter_Film', 'Film_Back', 'Lamp_Mask', 'Plugboard_Enigma_Parts')):
         return 0.45
     if 'Wood' in name or name.startswith('Cable'):
         return 0.55

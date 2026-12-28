@@ -5,10 +5,11 @@ import { isText } from './labels.mjs';
 import { DOWN, FRONT, TILE, TINT, fineness, lookOf, random, screw, setDetail, setSteps, turned } from './kit.mjs';
 import { drape } from './drape.mjs';
 import { soften } from './lines.mjs';
+import { RATCHET, RIM, VALLEY_AT } from '../../site/js/stroke.js';
 import { ROLLER_AT, STEP_GROUPS, releaseLever, stepping, wheelRadius } from './stepping.mjs';
 import { COVER_GROUPS, LAMPS, cover, lampCollar } from './cover.mjs';
 import { CASE_GROUPS, HOLDER, LID_AT, SPARE_LAMPS, caseFittings, plugBody } from './case.mjs';
-import { ROW_LIFT, keyboard, underKey } from './keyboard.mjs';
+import { ROW_LIFT, STRIP_ROOT, keyboard, underKey } from './keyboard.mjs';
 import { wiring } from './wiring.mjs';
 import { simplify } from './simplify.mjs';
 import { IDENTITY, circle, lathe, merge, move, placed, plate, scale, times, tube, turn } from './shapes.mjs';
@@ -69,8 +70,8 @@ function rotor() {
   // Ratchet: 26 slanted teeth.
   const teeth = [];
   for (let i = 0; i < 26; i++) {
-    const a = (i * 2 * PI) / 26 + (7 * PI) / 180, p = (r, b, e) => [r * cos(a - b), -r * sin(a - b), e];
-    teeth.push(p(37.75, 0, 0.35), p(37.0, -0.09, 0), p(35.0, -0.205, 0.4));
+    const p = ([b, r], e) => { const a = VALLEY_AT + (i * 2 * PI) / 26 + b; return [-r * cos(a), r * sin(a), e]; };
+    teeth.push(p(RATCHET.edge[0], 0.35), p(RATCHET.edge[1], 0), p(RATCHET.edge[2], 0.4));
   }
   dark.push(lay(plate(teeth.map(([x, z, e]) => [x, z, e]), 3, { bevel: 0.18, tile: TILE.bakelite, steps: 1 }), 10.2));
   // Bodies of resin, and the ring with the numbers: nickel silver with black figures.
@@ -103,11 +104,11 @@ function rotor() {
 }
 
 // The rim to the left of the numbers has one notch: there the pawl reaches through and takes the next rotor along.
-// Drawn with the notch on top; build.mjs turns it to the letter of each rotor.
+// Drawn with the steep side of the notch on top; build.mjs turns it to the letter of each rotor.
 function rim() {
   const out = [];
-  for (let i = 0; i <= 200; i++) { const a = 0.12 + ((2 * PI - 0.24) * i) / 200; out.push([-37.6 * cos(a), 37.6 * sin(a)]); }
-  out.push([-34.6, -0.6, 0.3]); // steep on one side, slanted on the other
+  for (let i = 0; i <= 200; i++) { const a = ((2 * PI - 0.24) * i) / 200; out.push([-RIM * cos(a), RIM * sin(a)]); }
+  out.push([-34.6, -0.5, 0.3]); // steep on one side, slanted on the other
   return [{ ...lookOf('silver'), shape: placed(plate(out.toReversed(), 1.5, { bevel: 0.2, tile: TILE.metal, steps: 1, holes: [circle(33.6, 96)] }), times(move(-15.95, 0, 0), DOWN)) }];
 }
 
@@ -150,7 +151,7 @@ const HINGE = [0, 9, 161]; // mm
 
 // The groups that move, or that only show when the inner cover is up. `Inside` and `Cover_Inside` hold what a closed
 // cover hides, so that the site can load or draw it later. `at` is in mm in the space of the parent.
-export const GROUPS = { Inside: { parent: null, at: [0, 0, 0] }, ...COVER_GROUPS, ...CASE_GROUPS, ...STEP_GROUPS };
+export const GROUPS = { Inside: { parent: null, at: [0, 0, 0] }, Key_Letters: { parent: null, at: [0, 0, 0] }, ...COVER_GROUPS, ...CASE_GROUPS, ...STEP_GROUPS };
 
 // Of the source stay the boards, the handle, the floor, the brackets of the rotors, the battery box, the plugboard,
 // the cables and the letters on the keys.
@@ -372,7 +373,10 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
 
   setSteps(fine);
   add('Key', key(segments), places.key, true);
-  add('UnderKey', underKey(), places.key.map(({ matrix }) => at('Inside', matrix)), true);
+  const under = underKey(), below = ([, y, z]) => keys.map(([x, row]) => at('Inside', move(x, y, row + z)));
+  add('UnderKey', under.fixed, below([0, 0, 0]), true);
+  add('KeyPress', under.press, below([0, 0, 0]), true); // goes down with its key
+  add('KeyStrip', under.strip, below(STRIP_ROOT), true); // bends: turns about its root
   add('Collar', lampCollar(segments), LAMPS.map(([x, z]) => at('Cover_Inside', move(x, -1.9, z))), true);
   // Beside the 26 lamps of the letters there is one for testing cables, and ten spare ones are in the lid.
   places.bulb.push(at('Inside', move(-98, 83, 20)));

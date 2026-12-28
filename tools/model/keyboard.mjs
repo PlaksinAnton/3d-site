@@ -4,6 +4,7 @@
 import { TILE, acrossX, facing, lookOf, lying, post, rect, screwAt, spring, turned } from './kit.mjs';
 import { circle, merge, move, placed, times, turn } from './shapes.mjs';
 import { LAMPS } from './cover.mjs';
+import { FRAME_TOP } from '../../site/js/stroke.js';
 
 const { PI, cos, sin } = Math;
 // The steps of the plate as [z, y, rounding], from the cover to the front. Each row of keys stands on its own step.
@@ -44,14 +45,14 @@ export function keyboard(keys) {
 
   // Posts: long ones with a thread for the two screws of the cover, short ones for the box and the guide plate.
   const posts = [[-112, 40], [112, 40]].map(([x, z]) => placed(turned([[0, FLOOR], [3.6, FLOOR, 0.2], [3.6, 86, 0.5], [1.9, 86, 0.3], [1.9, 78]], { segments: 24, tile: TILE.metal }), move(x, 0, z)));
-  for (const [x, z] of [[-80, -9], [94, -9], [-94, 47], [94, 47]]) posts.push(post([x, z], FLOOR, 80.1));
+  for (const [x, z] of [[-80, -9], [94, -9], [-84, 47], [84, 47]]) posts.push(post([x, z], FLOOR, 80.1));
   for (const [x, z] of [[-119, 68], [119, 68], [-119, 124], [119, 124]]) posts.push(post([x, z], FLOOR, 86));
   put('Inside', 'nickel', 'In_Posts', ...posts);
   put('Inside', 'rubber', 'In_Guide_Plate', lying(rect(-122, 5, 122, 127, 1), 70, 1.6, { tile: TILE.bakelite, holes: keys.map(([x, z]) => circle(3.1, 12).map(([a, b]) => [x + a, z + b])) }));
 
   // The contacts under the keys, see underKey(), stand on three bars between two plates.
-  const bars = ROW_LIFT.map(([z, lift]) => lying(rect(-105.6, z - 47, 105.6, z - 36, 0.6), 117.2 - (z - 78) * 0.12 + lift - 65, 3));
-  for (const x of [-107, 105.5]) bars.push(acrossX(rect(29, 44, 84, 70.1, 2), x, 1.5));
+  const bars = ROW_LIFT.map(([z]) => lying(rect(-105.6, z - 35, 105.6, z - 25, 0.6), 44, 3, { holes: keys.filter(([, row]) => row > z - 38 && row < z - 22).map(([x, row]) => circle(3.2, 16).map(([a, b]) => [x + a, row + b])) }));
+  for (const x of [-107, 105.5]) bars.push(acrossX(rect(41, 44, 94, 70.1, 2), x, 1.5));
   put('Inside', 'steel', 'In_Contact_Bars', ...bars);
 
   // The plate with the contacts of the switch, before the battery.
@@ -79,19 +80,23 @@ export function keyboard(keys) {
   return out;
 }
 
-// What hangs under each key, below the origin of the key: a spring on the stem, and the contacts it presses:
-// three brass strips between brown insulators, with a black button.
+// What each key works on, all on one level above the frame; y counts from the table, z from the key. The stem ends
+// in a thin rod on a black foot. The foot presses the frame down and takes the middle of three brass strips along.
+export const STRIP_ROOT = [0, 38, -26];
 export function underKey() {
-  const strips = [], blocks = [], y = -56;
-  for (const h of [0, 2.4, 4.8]) strips.push(lying(rect(-2.6, -46, 2.6, 3, 0.6), y - h, 0.5, { bevel: 0.1, steps: 1 }));
-  blocks.push(lying(rect(-4.5, -47, 4.5, -36, 0.8), y - 6, 9, { bevel: 0.3, steps: 1, tile: TILE.bakelite }));
-  const coil = placed(spring(-37.4, -25, 3.2, 7, 0.45, 5), turn('z', PI / 2));
-  const button = turned([[3.2, -56], [3, -54.4, 0.4], [2.2, -52.2, 0.6], [0, -52]], { segments: 12, tile: TILE.bakelite });
-  return [
-    { ...lookOf('brass'), shape: merge(strips) },
-    { ...lookOf('steel'), shape: merge([coil, turned([[2.3, -38.2], [3.7, -38.2, 0.2], [3.7, -37.4, 0.2], [2.3, -37.4]], { segments: 16, tile: TILE.metal })]) },
-    { ...lookOf('brown'), shape: merge(blocks) },
-    { ...lookOf('rubber'), shape: button },
+  const strip = (from, to, y) => lying(rect(-2.6, from, 2.6, to, 0.6), y, 0.5, { bevel: 0.1, steps: 1 });
+  const block = lying(rect(-4.5, -35, 4.5, -25, 0.8), 33.4, 10.6, { bevel: 0.3, steps: 1, tile: TILE.bakelite });
+  const coil = placed(spring(71.8, 84.5, 3.2, 7, 0.45, 5), turn('z', PI / 2));
+  const foot = [
+    lying(rect(-3.4, -3.6, 3.4, 3.6, 0.8), FRAME_TOP + 1, 5, { bevel: 0.4, steps: 1, tile: TILE.bakelite }),
+    turned([[3.2, 38], [2.7, 43.4, 0.5], [0, 43.6]], { segments: 16, tile: TILE.bakelite }),
   ];
+  const rod = turned([[2.1, 43.4], [2.1, 70]], { segments: 16, tile: TILE.metal });
+  const root = times(move(...STRIP_ROOT.map((v) => -v)));
+  return {
+    fixed: [{ ...lookOf('brass'), shape: merge([strip(-34, -13, 33.6), strip(-34, -6, 41.4)]) }, { ...lookOf('steel'), shape: coil }, { ...lookOf('brown'), shape: block }],
+    press: [{ ...lookOf('steel'), shape: rod }, { ...lookOf('rubber'), shape: merge(foot) }],
+    strip: [{ ...lookOf('brass'), shape: placed(strip(-33, -3.4, 37.75), root) }],
+  };
 }
 export { LAMPS };

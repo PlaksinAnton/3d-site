@@ -1,5 +1,6 @@
 // The inner cover with everything on it, after photographs of the late Enigma I A13852 (Crypto Museum, 300002).
 // All values in mm in the space of the node Cover: x to the right, y up, z from its hinge towards the viewer.
+import { WINDOW } from '../../site/js/stroke.js';
 import { TILE, acrossX, lookOf, lying, post, rect, screwAt, shaftX, strap, turned, sleeveX, DOWN } from './kit.mjs';
 import { circle, merge, move, placed, times, turn } from './shapes.mjs';
 
@@ -16,6 +17,7 @@ export const COVER_GROUPS = {
 };
 
 const ringAt = ([x, z], r, n) => circle(r, n).map(([a, b]) => [x + a, z + b]);
+const AHEAD = 37.9 * Math.sin(WINDOW); // the windows lie before the top of the rotors
 const window_ = (x, z, w = 9, d = 12, r = 0.6) => rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, r);
 
 // A knurled knob or nut. The origin is its foot.
@@ -43,7 +45,7 @@ export function cover(segments) {
   put('Cover', 'paint', 'Cover_Plate', lying(rect(-HALF, 1, HALF, 215, 1.2), 0, TOP, {
     bevel: 0.7, tile: TILE.paint, steps: 3,
     holes: [...LAMPS.map((p) => ringAt(p, 7.22, Math.min(segments, 72))), ...[-1, 1].map((s) => ringAt([s * BOLT[0], BOLT[1]], 3.4, 32)), ringAt(DIAL, 3.2, 24),
-      ...ROTORS.flatMap((x) => [window_(x - 7.6, 83, 9, 13, 0.8), window_(x + 7.6, 83, 7.6, 70, 2)])],
+      ...ROTORS.flatMap((x) => [window_(x - 7.6, 83 + AHEAD, 9, 13, 0.8), window_(x + 7.6, 83, 7.6, 70, 2)])],
   }), ...[-1, 1].map((s) => lying(rect(s * 126.3 - 1.3, 2, s * 126.3 + 1.3, 214, 0.6), -1.7, 2, { tile: TILE.paint, bevel: 0.3 })));
   // The screws of the hinge and of the lamp mask.
   for (const x of [-105, -63, -21, 21, 63, 105]) steel.push(screwAt([x, TOP, 6.5], '+y', 2, 0.6));
@@ -96,7 +98,7 @@ function shield(put) {
   const [x0, x1] = SHIELD.x, sheet = [], frames = [], screws = [], black = [], glass = [];
   const axis = [63 - 101 - SHIELD.at[1], -75 + 158 - SHIELD.at[2]], base = -1.7, thick = 1.9; // the axis of the rotors as y, z
   const wheels = ROTORS.map((x) => x + 7.6), windows = ROTORS.map((x) => x - 7.6);
-  sheet.push(lying(rect(x0, 2.4, x1, SHIELD.depth, 1), base, thick, { bevel: 0.7, steps: 3, tile: TILE.bakelite, holes: [...windows.map((x) => window_(x, axis[1], 9, 13, 0.6)), ...wheels.map((x) => window_(x, axis[1], 7.8, 66, 1.5))] }));
+  sheet.push(lying(rect(x0, 2.4, x1, SHIELD.depth, 1), base, thick, { bevel: 0.7, steps: 3, tile: TILE.bakelite, holes: [...windows.map((x) => window_(x, axis[1] + AHEAD, 9, 13, 0.6)), ...wheels.map((x) => window_(x, axis[1], 7.8, 66, 1.5))] }));
   // The bare edge of the sheet, where the black has worn off, stands out by a hair.
   const bare = lying(rect(x0 - 0.35, 2.05, x1 + 0.35, SHIELD.depth + 0.35, 1.2), base, 0.95, { bevel: 0.25, holes: [rect(x0 + 0.6, 3, x1 - 0.6, SHIELD.depth - 0.6, 0.5)] });
   // A hump: a bent strip over the wheel between two cheeks.
@@ -107,7 +109,7 @@ function shield(put) {
     for (const s of [x - 5, x + 3.9]) black.push(acrossX(line(outer - 0.4, 40), s, 1.1, { bevel: 0.3, tile: TILE.bakelite }));
   }
   for (const x of windows) {
-    const z = axis[1];
+    const z = axis[1] + AHEAD;
     frames.push(lying([[x - 6.3, z - 8.2, 0.6], [x - 6.3, z + 8.2, 0.6], [x - 3, z + 8.2, 0.5], [x - 3, z + 13.4, 2.6], [x + 3, z + 13.4, 2.6], [x + 3, z + 8.2, 0.5], [x + 6.3, z + 8.2, 0.6], [x + 6.3, z - 8.2, 0.6], [x + 3, z - 8.2, 0.5], [x + 3, z - 13.4, 2.6], [x - 3, z - 13.4, 2.6], [x - 3, z - 8.2, 0.5]],
       base + thick, 0.7, { bevel: 0.18, holes: [window_(x, z, 8, 11, 0.6)] }));
     for (const s of [-10.8, 10.8]) screws.push(screwAt([x, base + thick + 0.7, z + s], '+y', 2, 0.8));
