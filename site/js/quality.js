@@ -3,6 +3,12 @@
 // For checks on a computer: ?tier=mobile, ?density=1
 const asked = new URLSearchParams(location.search);
 
+// Antony, 28 December 2026: first show the best the site can do on every device and judge the model by
+// that. While this is on, phones get the computer files and nothing is lowered. Saving comes back
+// (set to false) only once the look is approved and only if a phone is too slow.
+export const FULL_QUALITY = !asked.has('tier');
+export const fullQuality = () => ({ tier: 'desktop', pixelRatio: Math.min(window.devicePixelRatio || 1, 2), shadows: 'high', effects: true });
+
 export function pickQuality() {
   // A finger as the main pointer means a phone or a tablet, whatever the browser calls itself.
   const handheld = matchMedia('(pointer: coarse)').matches;
