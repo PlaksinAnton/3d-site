@@ -163,7 +163,9 @@ export class MachineState {
     let turning = this.keyboard.update(dt);
     if (this.keyboard.moved) this.moved = true;
     for (const rotor of Object.values(this.rotors)) {
-      if (this.turnRotor(rotor, dt)) turning = this.moved = true;
+      if (!this.turnRotor(rotor, dt)) continue;
+      turning = true;
+      if (now.cover || now.shield) this.moved = true; // shut in, a wheel changes no shadow that can be seen
     }
     this.apply();
     return turning || ['lid', 'flap', 'cover', 'shield'].some((part) => now[part] !== goal[part]) || now.cables !== goal.flap;

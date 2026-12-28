@@ -15,6 +15,11 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/gestures.js` | Tells a tap from a rotation. |
 | `site/js/machine-state.js` | Opens and closes parts, turns rotors. Works by node name. |
 | `site/js/linkages.js` | Rollers behind the rotors and stays of the lid: they follow other parts. |
+| `site/js/cipher.js` | Rotor wiring, stepping and the way of the current. No 3D. `npm test` types a message from the German manual of 1930. |
+| `site/js/keyboard.js` | A key press from start to end; moves keys, contacts, frame and pawls. |
+| `site/js/stroke.js` | Geometry of a press, shared with `tools/model/`. |
+| `site/js/layout.js` | The three rows of letters, the same for keys, lamps and plugs. |
+| `site/js/lamp-glow.js` | The lamp that is lit: glass, letter and a little light around, in the shaders. |
 | `site/js/room.js` | Lamp, cold light from behind, reflections, blurred room, dust. |
 | `site/js/table.js` | Table of seven planks with frame and legs, floor, dark contact line under the case. |
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
@@ -48,6 +53,8 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 
 - Drag always rotates, also when it starts on a point. A tap is under 400 ms and moves less than 10 px (touch) or 4 px (mouse).
 - Tap a point, or the lid, flap or cover itself, to move that part. Tap a rotor to turn it one step.
+- Tap a key to press it. A finger that rests on a key for 0.22 s holds it down and the lamp stays on. Moving on turns the machine and lets the key go. On a computer the letters of the keyboard work too, by place where the layout is not Latin.
+- A tap is a stroke of a tenth of a second and 0.6 s of light. Letters typed faster wait for each other.
 - The bar has buttons for turning, so nothing depends on dragging alone (WCAG 2.5.7).
 - The machine page does not scroll, so both scroll options in the notes are not needed there.
 
@@ -68,6 +75,9 @@ Titles and menu: Cutive, proportional letters drawn after typewriter faces. Text
 - The intro plays in full even when the system asks for less motion, because the owner reviews it that way. Movements of the machine do the same (`reducedMotion` at the top of `viewer.js`); `?calm` shows the other behaviour. Before a public launch use the media query there and pass `calm: matchMedia("(prefers-reduced-motion: reduce)").matches` to `playIntro()` for automatic starts: only the light changes then.
 - Taps and hidden points are tested against simple boxes (`hit-areas.js`), never against the model's triangles.
 - After a lost graphics context the reflections and shadows are rendered again (`webglcontextrestored` in `viewer.js`).
+- A key press follows the real order: the pawls turn the rotors on the way down, then the contact closes and the lamp lights. The numbers in the windows, also when a rotor is turned by hand, are the setting of the cipher. The cables count only while the front is open, because with the front shut they are not there.
+- `SETTING`, `WINDOW` and `PLUGS` in `machine-state.js` have to match the model: rotors I, II, III, windows 05 14 22, reflector B, cables AM FT WX GO KL BS.
+- The lit lamp is not a light source. Wheels that turn under the shut cover do not redraw the shadows.
 - Dust drifts while something moves and for four seconds after, then the page stops drawing.
 - Draw calls include the shadow pass.
 

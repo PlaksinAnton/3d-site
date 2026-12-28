@@ -23,14 +23,14 @@ const DRIFT = 30; // while only the dust moves
 const MOVING_DENSITY = 2;
 const CALM = 120; // ms without movement before the full density comes back
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
-const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
+const ROTOR_VIEW = { target: new THREE.Vector3(-0.022, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
 // Points on the model: node they follow, place on that node, and what a tap does.
 const POINTS = [
   { id: 'lid', on: 'Case_Lid', at: [0.06, 0, 0.341], atClosed: [0, 0.047, 0.17], open: 'Open lid', close: 'Close lid' },
   { id: 'flap', on: 'Case_Flap', at: [-0.08, 0.057, 0.01], open: 'Open front', close: 'Close front' },
   { id: 'cover', on: 'Cover', at: [0.088, 0.004, 0.045], open: 'Lift cover', close: 'Lower cover', when: (now, complete) => complete && now.lid > 0.6 },
-  { id: 'rotors', on: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
+  { id: 'rotors', on: 'Enigma', at: [-0.0224, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
 const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover', Rotor_Shield: 'shield' };
 
