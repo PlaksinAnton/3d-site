@@ -2,7 +2,8 @@
 // everything is made of. Gives a list of shapes; a shape that repeats is listed once with all its places.
 import { BODY, bounds, readSource } from './source.mjs';
 import { isText } from './labels.mjs';
-import { WIRE, loom, wireShape } from './loom.mjs';
+import { drape } from './drape.mjs';
+import { WIRE, loom, soften, wireShape } from './loom.mjs';
 import { simplify } from './simplify.mjs';
 import { IDENTITY, circle, lathe, merge, move, placed, plate, scale, times, tube, turn } from './shapes.mjs';
 
@@ -274,9 +275,9 @@ function sleeveOf(part, groups) {
   return { mouth: [x, middle[1], middle[2] + 3], out: [0, 0, 1], place: times(move(...middle), turn('x', -PI / 2), move(-x, -y, -z)) };
 }
 
-// The line through the middle of a cable of the source, with even steps. Its last rings are disordered in the source,
-// so the end is drawn anew into the sleeve of its plug.
-function cablePath(part, count, sleeves) {
+// The line through the middle of a cable of the source. Its last rings are disordered in the source,
+// so both ends are drawn anew into the sleeves of their plugs.
+function cablePath(part, sleeves) {
   const rings = new Map(), sides = 14;
   // The first 14 points close the end; after that the skin repeats ring by ring, and equal places are one point.
   const seen = new Set(), points = [];
@@ -285,28 +286,29 @@ function cablePath(part, count, sleeves) {
     if (!seen.has(k)) { seen.add(k); points.push(p); }
   }
   for (let i = 0; i + sides <= points.length; i += sides) rings.set(i, [0, 1, 2].map((k) => points.slice(i, i + sides).reduce((s, p) => s + p[k], 0) / sides));
-  const line = [...rings.values()], away = (a, b) => hypot(...a.map((v, k) => v - b[k])), last = line.at(-1);
-  const { mouth, out } = sleeves.sort((a, b) => away(a.mouth, last) - away(b.mouth, last))[0];
-  while (away(line.at(-1), mouth) < (out[2] ? 17 : 11)) line.pop();
-  const from = line.at(-1), start = from.map((v, k) => v - line.at(-3)[k]), pull = away(from, mouth) * 1.1, speed = pull / hypot(...start);
-  for (let i = 1; i <= 16; i++) {
-    const t = i / 16, a = 2 * t ** 3 - 3 * t ** 2 + 1, b = t ** 3 - 2 * t ** 2 + t, c = -2 * t ** 3 + 3 * t ** 2, d = t ** 3 - t ** 2;
-    line.push(from.map((v, k) => a * v + b * start[k] * speed + c * mouth[k] - d * out[k] * pull));
+  const away = (a, b) => hypot(...a.map((v, k) => v - b[k])), old = [...rings.values()];
+  if (old.some((p, i) => i && away(p, old[i - 1]) > 12)) throw new Error(`${part.id}: the rings of the cable were not found`);
+  // A thick cable makes no sharp corners.
+  const line = soften(old, 6);
+  // Both ends: 7 mm inside the sleeve, a straight piece along its axis, then one easy bend into the old line.
+  for (const straight of [5, 5]) {
+    line.reverse(); // first the start, then the end
+    const last = line.at(-1), { mouth, out } = sleeves.toSorted((a, b) => away(a.mouth, last) - away(b.mouth, last))[0];
+    const free = mouth.map((v, k) => v + out[k] * straight);
+    while (away(line.at(-1), free) < (out[2] ? 28 : 13)) line.pop();
+    const from = line.at(-1), start = from.map((v, k) => v - line.at(-3)[k]), pull = away(from, free) * 1.1, speed = pull / hypot(...start);
+    for (let i = 1; i <= 16; i++) {
+      const t = i / 16, a = 2 * t ** 3 - 3 * t ** 2 + 1, b = t ** 3 - 2 * t ** 2 + t, c = -2 * t ** 3 + 3 * t ** 2, d = t ** 3 - t ** 2;
+      line.push(from.map((v, k) => a * v + b * start[k] * speed + c * free[k] - d * out[k] * pull));
+    }
+    line.push(mouth.map((v, k) => v - out[k] * 7));
   }
-  line.push(mouth.map((v, k) => v - out[k] * 7));
-  const lengths = [0];
-  for (let i = 1; i < line.length; i++) lengths.push(lengths[i - 1] + hypot(...line[i].map((v, k) => v - line[i - 1][k])));
-  const total = lengths.at(-1);
-  if (Math.max(...lengths.slice(1).map((v, i) => v - lengths[i])) > 12) throw new Error(`${part.id}: the rings of the cable were not found`);
-  return Array.from({ length: count }, (_, s) => {
-    const want = (total * s) / (count - 1), i = Math.max(1, lengths.findIndex((l) => l >= want - 1e-6)), t = (want - lengths[i - 1]) / (lengths[i] - lengths[i - 1] || 1);
-    return line[i].map((v, k) => line[i - 1][k] + (v - line[i - 1][k]) * t);
-  });
+  return soften(line, 2.6);
 }
 
 // detail: how far in mm a part that stays may leave the source; segments: around a key; bulbs: around a lamp.
 // Returns [{ name, surface, tint, shape, places: [{ group, matrix }], copies }]. `copies` asks for real copies on the video card.
-export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine = 3, rings = 48 } = {}) {
+export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine = 3 } = {}) {
   seed = 7;
   steps = fine;
   dense = fine > 3 ? 2 : 1; // small parts and rotors in the finest version
@@ -317,7 +319,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
 
   const parts = source.parts.filter((p) => !isText(p) && !/^Rotor_/.test(p.group));
   const slots = parts.filter((p) => p.material === 'Enigma_Parts' && p.index.length === 36);
-  const screws = new Map(), places = { key: [], window: [], bulb: [], jackA: [], jackB: [] };
+  const cables = [], screws = new Map(), places = { key: [], window: [], bulb: [], jackA: [], jackB: [] };
 
   for (const part of parts) {
     const size = sizeOf(part), middle = middleOf(part), triangles = part.index.length / 3, { node, group, material } = part;
@@ -351,7 +353,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
       continue;
     }
     if (material === 'Enigma_Cable') {
-      out.push({ name: node, surface: 'cable', shape: tube(cablePath(part, rings, parts.filter((p) => p.group === group && isSleeve(p)).map((p) => sleeveOf(p, source.groups))), 1.75, { sides: 12 * dense, tile: TILE.cable, around: 1 }), places: [at(group, IDENTITY)] });
+      cables.push({ name: node, group, line: cablePath(part, parts.filter((p) => p.group === group && isSleeve(p)).map((p) => sleeveOf(p, source.groups))) });
       continue;
     }
     const board = node === 'Lamp_Board' && size[0] > 200;
@@ -383,6 +385,13 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
   add('Spindle', spindle(), [at(BODY, axis)]);
   add('Reflector', reflector(), [at(BODY, axis)]);
   add('EntryDisc', entryDisc(), [at(BODY, axis)]);
+  // The cables are laid together, because they cross.
+  const shift = (group, k) => (p) => p.map((v, i) => v + k * source.groups[group].translation[i] * mm);
+  const bodies = parts.filter((p) => p.group.startsWith('Cable_') && p.index.length === 188 * 3).map((p) => { const { min, max } = bounds(p.position); return [min, max].map((v) => shift(p.group, 1)(Array.from(v, (c) => c * mm))); });
+  drape(cables.map(({ group, line }) => line.map(shift(group, 1))), 12, bodies).forEach((line, i) => {
+    const { name, group } = cables[i];
+    out.push({ name, surface: 'cable', shape: tube(line.map(shift(group, -1)), 1.75, { sides: 12 * dense, tile: TILE.cable, around: 1 }), places: [at(group, IDENTITY)] });
+  });
   const { wires, cords } = loom();
   wires.forEach(({ line }, i) => add(`Wire_${i}`, [{ surface: 'wire', tint: TINT[i % 4 === 1 ? 'wireRed' : 'wireGrey'].map((v) => v * (0.85 + 0.3 * random())), shape: wireShape(line, 6 * dense) }], [at(BODY, IDENTITY)]));
   add('WireCord', [{ ...lookOf('leather'), shape: merge(cords) }], [at(BODY, IDENTITY)]);

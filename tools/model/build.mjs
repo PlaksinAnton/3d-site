@@ -24,7 +24,7 @@ const VARIANTS = {
   // the rest are sizes of textures in pixels, and the quality of the small format, 1 to 255
   mobile: { shape: { detail: 0.08, segments: 48, bulbs: 24, fine: 2 }, wood: 2048, tile: 1024, orm: 512, normal: 512, woodNormal: 1024, wear: 2048, wearQuality: 100, label: 2048, quality: 170 },
   // The best picture, whatever it weighs. Every device loads this one until the look is approved.
-  desktop: { shape: { detail: 0.01, segments: 128, bulbs: 64, fine: 5, rings: 64 }, wood: 3072, tile: 2048, orm: 1024, normal: 2048, woodNormal: 2048, wear: 4096, wearQuality: 255, label: 4096, quality: 255, fine: true },
+  desktop: { shape: { detail: 0.01, segments: 128, bulbs: 64, fine: 5 }, wood: 3072, tile: 2048, orm: 1024, normal: 2048, woodNormal: 2048, wear: 4096, wearQuality: 255, label: 4096, quality: 255, fine: true },
 };
 const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', end: 'Enigma_EndGrain', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', wire: 'Enigma_Wire', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
 const FILES = { end: 'endgrain' };
