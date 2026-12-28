@@ -13,7 +13,8 @@ const TYPES = {
   '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2',
   '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8',
 };
-const COMPRESS = new Set(['.html', '.css', '.js', '.json', '.wasm', '.txt']);
+// Meshopt geometry is made to be packed once more on the way: about a sixth less for the models.
+const COMPRESS = new Set(['.glb', '.html', '.css', '.js', '.json', '.wasm', '.txt']);
 const HASHED = /-[A-Z0-9]{8}\.\w+$/; // the names esbuild gives
 
 export function createServer(root, { compress = true, onSent } = {}) {

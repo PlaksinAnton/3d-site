@@ -1,6 +1,6 @@
 // Puts the finished site into dist/: node tools/build.mjs (after npm install)
 // Bundles and minifies the code. Names get a hash, so browsers may keep the files for good.
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -13,8 +13,11 @@ await rm(dist, { recursive: true, force: true });
 await mkdir(dist);
 
 const common = { bundle: true, minify: true, metafile: true, entryNames: '[name]-[hash]', target: ['chrome111', 'safari16.4', 'firefox115'], logLevel: 'warning' };
+const models = (await readdir(path.join(site, 'assets'))).filter((file) => file.endsWith('.glb'));
+const sizes = Object.fromEntries(await Promise.all(models.map(async (file) => [file, (await stat(path.join(site, 'assets', file))).size])));
 const scripts = await build({
   ...common,
+  define: { ASSET_BYTES: JSON.stringify(sizes) },
   entryPoints: [path.join(site, 'js/app.js')],
   outdir: path.join(dist, 'js'),
   chunkNames: '[name]-[hash]',
