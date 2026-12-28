@@ -230,6 +230,8 @@ export function createRoom(scene, renderer) {
       fill = level;
       showFill();
     },
+    // 0..1: it comes out of the dark instead of popping up.
+    showTable(level) { table.material.color.set(TABLE_TINT).multiplyScalar(level); },
     // Until its pictures are here the table stays black, which nobody sees in the dark.
     setTable(map, normalMap) {
       map.colorSpace = THREE.SRGBColorSpace;
@@ -237,7 +239,6 @@ export function createRoom(scene, renderer) {
       table.material.map = map;
       table.material.normalMap = normalMap;
       table.material.normalScale.setScalar(1.6);
-      table.material.color.set(TABLE_TINT);
       table.material.needsUpdate = true;
     },
     setEffects(on) { dust.visible = on; },

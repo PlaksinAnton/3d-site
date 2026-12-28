@@ -65,6 +65,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let intro = null;
   let dustTime = 0;
   let modelChanged = true;
+  let tableLevel = null; // null until its pictures are here
   let viewMoved = false;
   let glide = null;
   let trail = null; // recent angles of the drag
@@ -154,6 +155,10 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       }
       intro.open += step;
     }
+    if (tableLevel !== null && tableLevel < 1) {
+      tableLevel = Math.min(1, tableLevel + dt / 0.5);
+      room.showTable(tableLevel);
+    }
     room.setLevels(introLevels(intro));
     const view = currentView();
     if (intro.placed) intro.zoom = THREE.MathUtils.clamp(intro.zoom * (view.distance / intro.placed), 0.6, 1.4);
@@ -164,6 +169,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
 
   function endIntro() {
     intro = null;
+    if (tableLevel !== null) room.showTable(tableLevel = 1);
     // A turn that outlives the intro keeps the distance where the intro left it.
     if (flight) flight.from.distance = flight.to.distance = currentView().distance;
     room.setLevels(REST_LEVELS);
@@ -412,6 +418,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       await nextFrame();
     }
     room.setTable(...textures);
+    tableLevel = intro ? 0 : 1;
+    room.showTable(tableLevel);
     invalidate();
   }
 
