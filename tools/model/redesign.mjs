@@ -55,7 +55,7 @@ function bulb(segments) {
     { ...lookOf('brass'), shape: turned([...thread, [4.4, 6.5, 0.2], [3.7, 6.9, 0.2], [0, 6.9]], { segments, tile: TILE.metal, steps: 1 }) },
     { ...lookOf('tungsten'), shape: merge([-1.1, 1.1].map((x) => placed(turned([[0.16, 6.8], [0.16, 10.2, 0.1], [0, 10.2]], { segments: 6 }), move(x, 0, 0)))) },
     { ...lookOf('tungsten'), shape: placed(tube(Array.from({ length: 25 }, (_, i) => [-1.1 + 2.2 * (i / 24), 0.22 * sin(i * 1.571), 0.22 * cos(i * 1.571) - 0.22]), 0.07, { sides: 3, tile: 4 }), move(0, 10.15, 0)) },
-    { surface: 'bulb', shape: turned([[3.9, 6.6], [4.35, 7.6, 1], [5.0, 9.6, 2.2], [4.5, 12.0, 2.4], [2.6, 13.2, 2.6], [0, 13.3]], { segments, grain: 'flat', steps: 4 }) },
+    { surface: 'bulb', shape: turned([[3.9, 6.6], [4.35, 7.6, 1], [5.0, 9.6, 2.2], [4.5, 12.0, 2.4], [2.6, 13.2, 2.6], [0, 13.3]], { segments, grain: 'flat', steps: segments > 24 ? 4 : 2 }) },
   ];
 }
 
@@ -202,9 +202,9 @@ function cablePath(part, count) {
   });
 }
 
-// detail: how far in mm a part that stays may leave the source; segments: around a key.
+// detail: how far in mm a part that stays may leave the source; segments: around a key; bulbs: around a lamp.
 // Returns [{ name, surface, tint, shape, places: [{ group, matrix }], copies }]. `copies` asks for real copies on the video card.
-export async function machine({ detail = 0.03, segments = 64, fine = 3, rings = 48 } = {}) {
+export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine = 3, rings = 48 } = {}) {
   seed = 7;
   steps = fine;
   const source = await readSource(), out = [];
@@ -257,7 +257,7 @@ export async function machine({ detail = 0.03, segments = 64, fine = 3, rings = 
 
   add('Key', key(segments), places.key, true);
   add('Window', lampWindow(segments), places.window, true);
-  add('Bulb', bulb(segments / 2), places.bulb, true);
+  add('Bulb', bulb(bulbs), places.bulb, true);
   add('JackA', jack(3.5, segments / 2), places.jackA, true);
   add('JackB', jack(4, segments / 2), places.jackB, true);
   for (const [name, s] of screws) add(name, [{ ...s.look, shape: screw(s.radius, s.height) }], s.places);

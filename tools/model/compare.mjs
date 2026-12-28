@@ -1,5 +1,6 @@
 // Pictures of the source and of a built file from the same places, side by side.
 //   node compare.mjs mobile|desktop [view,view...] [flat|lit|dark]
+//   node compare.mjs case closed [light]: the closed case next to the closed phone model
 // Needs Playwright with Chromium. Pictures go to out/: compare-* has both, new-* only the built file.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { SOURCE } from './source.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [variant = 'mobile', views = 'home,keys,rotors,half', light = 'flat'] = process.argv.slice(2);
 const REPO = new URL('../../', import.meta.url).pathname;
+const BUILT = (name) => `${REPO}site/assets/enigma-${name}.glb`;
 const three = '/tools/model/node_modules/three';
 
 const html = `<!doctype html><body style="margin:0"><script type="importmap">{"imports":{"three":"${three}/build/three.module.js","three/addons/":"${three}/examples/jsm/"}}</script><script type="module">
@@ -48,12 +50,14 @@ const VIEWS = {
   wall: [1.35, 1.25, .32, [.14, .06, .02], 1, 1, 0], near: [1.45, 1.35, .2, [.14, .055, .03], 1, 1, 0], bolts: [.4, .5, .08, [.112, .105, .02], 1, 1, 0],
   drums: [.45, .8, .13, [-.02, .115, -.06], 1, 1, 1], keytops: [.3, .8, .11, [.02, .12, .09], 1, 1, 0],
   bulbs: [.4, .9, .09, [.02, .095, .0], 1, 1, 1], plaque: [0, 1.45, .75, [0, .26, -.2], 1, 1, 0],
-  half: [.5, 1, .6, [0, .12, 0], .5, .5, 0], cover: [.5, 1, .6, [0, .12, 0], 1, .5, .5], closed: [.6, 1.1, 1, [0, .08, 0], 0, 0, 0],
+  half: [.5, 1, .6, [0, .12, 0], .5, .5, 0], cover: [.5, 1, .6, [0, .12, 0], 1, .5, .5], closed: [.6, 1.1, 1, [0, .08, 0], 0, 0, 0], latch: [.2, 1, .45, [0, .12, .12], 0, 0, 0],
 };
 window.shoot = (name) => {
   const [theta, phi, distance, target, lid, flap, cover] = VIEWS[name], node = (n) => model.getObjectByName(n);
-  node('Case_Lid').rotation.x = -105 * deg * lid; node('Case_Flap').rotation.x = 90 * deg * flap; node('Cover').rotation.x = -100 * deg * cover;
-  for (let i = 1; i < 7; i++) node('Cable_' + i).visible = flap === 1;
+  if (node('Case_Lid')) {
+    node('Case_Lid').rotation.x = -105 * deg * lid; node('Case_Flap').rotation.x = 90 * deg * flap; node('Cover').rotation.x = -100 * deg * cover;
+    for (let i = 1; i < 7; i++) node('Cable_' + i).visible = flap === 1;
+  }
   const at = new THREE.Vector3(...target);
   camera.position.setFromSphericalCoords(distance, phi, theta).add(at); camera.lookAt(at);
   renderer.render(scene, camera);
@@ -85,7 +89,7 @@ async function shoot(file) {
   return pictures;
 }
 
-const [before, after] = await Promise.all([shoot(SOURCE), shoot(`${REPO}site/assets/enigma-${variant}.glb`)]);
+const [before, after] = await Promise.all([shoot(variant === 'case' ? BUILT('mobile') : SOURCE), shoot(BUILT(variant))]);
 mkdirSync(new URL('out/', import.meta.url), { recursive: true });
 for (const [i, view] of views.split(',').entries()) {
   const [a, b] = await Promise.all([before[i], after[i]].map((picture) => sharp(picture).removeAlpha().raw().toBuffer()));

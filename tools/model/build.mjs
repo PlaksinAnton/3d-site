@@ -20,10 +20,10 @@ mkdirSync(ASSETS, { recursive: true });
 const only = process.argv[2];
 
 const VARIANTS = {
-  // detail: how far, in mm, a part taken from the source may move; segments: sides of a round key
+  // detail: how far, in mm, a part taken from the source may move; segments: sides of a round key; bulbs: sides of a lamp
   // the rest are sizes of textures in pixels, and the quality of the small format, 1 to 255
-  mobile: { shape: { detail: 0.05, segments: 48, fine: 2 }, wood: 2048, tile: 1024, orm: 512, normal: 1024, wear: 2048, label: 2048, quality: 170 },
-  desktop: { shape: { detail: 0.03, segments: 72, fine: 3 }, wood: 2048, tile: 2048, orm: 1024, normal: 1024, wear: 2048, label: 2048, quality: 200 },
+  mobile: { shape: { detail: 0.08, segments: 48, bulbs: 24, fine: 2 }, wood: 2048, tile: 1024, orm: 512, normal: 512, woodNormal: 1024, wear: 2048, wearQuality: 100, label: 2048, quality: 170 },
+  desktop: { shape: { detail: 0.03, segments: 72, bulbs: 36, fine: 3 }, wood: 2048, tile: 2048, orm: 1024, normal: 1024, woodNormal: 1024, wear: 2048, wearQuality: 200, label: 2048, quality: 200 },
 };
 const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', metal: 'Enigma_Metal', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
 const CLEAR = ['glass', 'bulb', 'filter'];
@@ -47,12 +47,12 @@ async function buildModel(name, settings) {
     return result;
   };
 
-  const wear = texture('Enigma_Wear', await readPixels(wearFile), { srgb: false, quality: 200 });
+  const wear = texture('Enigma_Wear', await readPixels(wearFile), { srgb: false, quality: settings.wearQuality });
   const maps = {};
   const tile = async (surface) => (maps[surface] ??= {
     color: texture(`${surface}_color`, await resize(`${TILES}${surface}_color.png`, surface === 'wood' ? settings.wood : settings.tile), { srgb: true, quality: settings.quality }),
     orm: texture(`${surface}_orm`, await resize(`${TILES}${surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
-    normal: texture(`${surface}_normal`, await resize(`${TILES}${surface}_normal.png`, settings.normal), { srgb: false, quality: 'uastc' }),
+    normal: texture(`${surface}_normal`, await resize(`${TILES}${surface}_normal.png`, surface === 'wood' ? settings.woodNormal : settings.normal), { srgb: false, quality: 'uastc' }),
   });
   const materials = {};
   // `key` tells apart the plugs of the cables: they fade, so they share no material with the rest.
@@ -255,17 +255,19 @@ async function buildCase() {
   const placeOf = (group) => { const at = source.groups[group]; return at ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at.translation.map((v) => v * mm), 1] : turn('x', 0); };
   const wood = [], fittings = [];
   for (const piece of pieces) if (/^Case_/.test(piece.name) || (piece.name.startsWith('screw') && piece.places.some((p) => /^Case_/.test(p.group)))) {
-    if (CLEAR.includes(piece.surface) || piece.surface === 'paint') continue;
+    if (CLEAR.includes(piece.surface)) continue;
     for (const { group, matrix } of piece.places) {
       if (!/^Case_/.test(group) && !/^Case_/.test(piece.name)) continue;
       const shape = placed(piece.shape, times(placeOf(group), matrix)); // turned back: closed
       const kept = outside(shape);
       if (!kept.index.length) continue;
       if (piece.surface === 'wood') wood.push(kept);
-      else fittings.push(tinted({ ...piece, surface: 'metal', tint: piece.tint.map((v) => v * (piece.surface === 'metal' ? 0.9 : 0.8)), shape: kept }));
+      else fittings.push(tinted({ ...piece, surface: 'metal', tint: caseTint(piece), shape: kept }));
     }
   }
-  const picture = await sharp(`${TILES}wood_color.png`).resize(640, 640).webp({ quality: 55 }).toBuffer();
+  const picture = await sharp(`${TILES}wood_color.png`).resize(640, 640).webp({ quality: 45 }).toBuffer();
+  const grain = await sharp(`${TILES}wood_normal.png`).resize(640, 640).webp({ quality: 50 }).toBuffer();
+  const image = (name, bytes) => document.createTexture(name).setMimeType('image/webp').setImage(bytes);
   const mesh = document.createMesh('Case');
   const put = (shapes, material, textured) => {
     const joined = join(shapes);
@@ -274,13 +276,19 @@ async function buildCase() {
     if (textured) out.setAttribute('TEXCOORD_0', accessor('VEC2', joined.uv)); else out.setAttribute('COLOR_0', accessor('VEC3', joined.color));
     mesh.addPrimitive(out);
   };
-  put(wood, document.createMaterial('Case_Wood').setRoughnessFactor(0.55).setMetallicFactor(0)
-    .setBaseColorTexture(document.createTexture('case_wood').setMimeType('image/webp').setImage(picture)), true);
-  put(fittings, document.createMaterial('Case_Fittings').setRoughnessFactor(0.4).setMetallicFactor(0.75), false);
+  put(wood, document.createMaterial('Case_Wood').setRoughnessFactor(0.5).setMetallicFactor(0)
+    .setBaseColorTexture(image('case_wood', picture)).setNormalTexture(image('case_grain', grain)).setNormalScale(1.5), true);
+  put(fittings, document.createMaterial('Case_Fittings').setRoughnessFactor(0.45).setMetallicFactor(1), false);
   document.createScene('Enigma').addChild(document.createNode('Enigma').setTranslation(source.rootTranslation).addChild(document.createNode('Case').setMesh(mesh)));
   fitTiles(document);
   await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizeColor: 8 }));
   await save(document, 'enigma-case.glb');
+}
+
+// Without dirt and scratches plain metal looks lighter than in the model, so it is darkened here. Brass keeps more.
+function caseTint({ surface, tint }) {
+  if (surface === 'paint') return [0.015, 0.015, 0.014];
+  return tint.map((v) => v * (tint[0] > tint[2] * 2 ? 0.55 : 0.44));
 }
 
 // Drops the faces of the closed case that look into it.
