@@ -58,7 +58,8 @@ On Antony's phone the private preview of the version above was ready after 11.2 
 | Until the case opens | Before | Now |
 | --- | --- | --- |
 | Model file | 24.3 MB | 9.0 MB |
-| Same file in the private preview | 32.4 MB as text | 9.0 MB |
+| Everything, with Brotli | 24.6 MB | 12.2 MB |
+| Model file in the private preview | 32.4 MB as text | 9.0 MB |
 | Triangles in the file | 511,000 | 176,000 |
 
 - **First file** (`tools/model/first.mjs`): the machine as the first view shows it. Shapes are the finest level (0.06 mm off at most), pictures come without their largest copies, and what the shut inner cover hides is left out. `seen.mjs` finds that out by looking at the machine from 300 places.

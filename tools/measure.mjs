@@ -28,7 +28,6 @@ for (const [name, profile] of Object.entries(PROFILES)) {
   tab.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   await tab.goto(`http://localhost:${server.address().port}${page}`);
   await tab.waitForFunction(() => performance.getEntriesByName('model-ready').length || document.body.classList.contains('no-3d'), null, { timeout: 400000, polling: 500 });
-  const untilOpen = Object.values(sent).reduce((sum, { bytes }) => sum + bytes, 0);
   // The full version follows the first one after the intro, if the site has two.
   await tab.evaluate(() => window.enigma?.finishIntro());
   await tab.waitForFunction(() => !performance.getEntriesByName('first-downloaded').length || performance.getEntriesByName('model-full').length, null, { timeout: 200000, polling: 500 });
@@ -66,10 +65,12 @@ for (const [name, profile] of Object.entries(PROFILES)) {
   await slow.goto(address, { waitUntil: 'commit' });
   const firstPaint = await slow.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime, null, { polling: 200, timeout: 20000 })
     .then((value) => value.jsonValue(), () => null); // null: nothing in 20 seconds
-  const bytes = { untilOpen, page: 0, decoders: 0, model: 0, total: 0, totalUnpacked: 0 };
+  const bytes = { untilOpen: 0, page: 0, decoders: 0, model: 0, total: 0, totalUnpacked: 0 };
   for (const [file, size] of Object.entries(visit)) {
     bytes[kind(file)] += size.bytes;
     bytes.total += size.bytes;
+    // With two versions of the machine the large one comes after the case is open.
+    if (!(visit['/assets/enigma-first.glb'] && /enigma-desktop/.test(file))) bytes.untilOpen += size.bytes;
     bytes.totalUnpacked += size.unpacked;
   }
   results[name] = { bytes, frame, firstPaint: firstPaint && Math.round(firstPaint), files: visit, errors };

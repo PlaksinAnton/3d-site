@@ -1,25 +1,26 @@
 {
   "phone": {
     "bytes": {
-      "page": 376090,
+      "untilOpen": 12173865,
+      "page": 376703,
       "decoders": 243264,
       "model": 31887918,
-      "total": 32507272,
-      "totalUnpacked": 38527935
+      "total": 32507885,
+      "totalUnpacked": 38529460
     },
     "frame": {
       "calls": 73,
-      "triangles": 427432,
+      "triangles": 507929,
       "withShadows": {
         "calls": 123,
-        "triangles": 722370
+        "triangles": 884318
       },
-      "textureBytes": 148927189,
-      "geometries": 75,
+      "textureBytes": 221278933,
+      "geometries": 106,
       "textures": 46,
       "programs": 35
     },
-    "firstPaint": 552,
+    "firstPaint": 556,
     "files": {
       "/": {
         "bytes": 3359,
@@ -29,33 +30,33 @@
         "bytes": 23392,
         "unpacked": 23392
       },
-      "/css/style-G3RQTSMI.css": {
-        "bytes": 5673,
-        "unpacked": 14383
-      },
       "/fonts/golos-text-latin-wght-normal.woff2": {
         "bytes": 40248,
         "unpacked": 40248
       },
-      "/js/app-4QJYDLOO.js": {
-        "bytes": 2921,
+      "/css/style-G3RQTSMI.css": {
+        "bytes": 5673,
+        "unpacked": 14383
+      },
+      "/js/app-DQSRYRIO.js": {
+        "bytes": 2922,
         "unpacked": 7133
       },
       "/js/model-parser-GSXEGYYZ.js": {
         "bytes": 42631,
         "unpacked": 132280
       },
-      "/js/viewer-XBJNRXBK.js": {
-        "bytes": 19021,
-        "unpacked": 57192
-      },
-      "/js/chunk-D7KV6BYR.js": {
-        "bytes": 132309,
-        "unpacked": 586957
+      "/js/viewer-5IXIOAGQ.js": {
+        "bytes": 19633,
+        "unpacked": 58717
       },
       "/js/chunk-K5PMEMUL.js": {
         "bytes": 90,
         "unpacked": 134
+      },
+      "/js/chunk-D7KV6BYR.js": {
+        "bytes": 132309,
+        "unpacked": 586957
       },
       "/assets/table-desktop.webp": {
         "bytes": 2830406,
@@ -98,25 +99,26 @@
   },
   "desktop": {
     "bytes": {
-      "page": 376090,
+      "untilOpen": 12173865,
+      "page": 376703,
       "decoders": 243264,
       "model": 31887918,
-      "total": 32507272,
-      "totalUnpacked": 38527935
+      "total": 32507885,
+      "totalUnpacked": 38529460
     },
     "frame": {
       "calls": 73,
-      "triangles": 427432,
+      "triangles": 507837,
       "withShadows": {
         "calls": 123,
-        "triangles": 722370
+        "triangles": 884188
       },
-      "textureBytes": 148927189,
-      "geometries": 75,
+      "textureBytes": 221278933,
+      "geometries": 106,
       "textures": 46,
       "programs": 35
     },
-    "firstPaint": 872,
+    "firstPaint": 512,
     "files": {
       "/": {
         "bytes": 3359,
@@ -134,13 +136,13 @@
         "bytes": 5673,
         "unpacked": 14383
       },
-      "/js/app-4QJYDLOO.js": {
-        "bytes": 2921,
+      "/js/app-DQSRYRIO.js": {
+        "bytes": 2922,
         "unpacked": 7133
       },
-      "/js/viewer-XBJNRXBK.js": {
-        "bytes": 19021,
-        "unpacked": 57192
+      "/js/viewer-5IXIOAGQ.js": {
+        "bytes": 19633,
+        "unpacked": 58717
       },
       "/js/model-parser-GSXEGYYZ.js": {
         "bytes": 42631,
