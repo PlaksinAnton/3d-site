@@ -3,6 +3,9 @@
 const ASSETS = new URL('../assets/', import.meta.url);
 const DECODERS = new URL('../vendor/three/libs/basis/', import.meta.url).href;
 
+// Unpacked sizes, written in by tools/build.mjs. Servers do not tell them for compressed files.
+const SIZES = typeof ASSET_BYTES === 'undefined' ? {} : ASSET_BYTES;
+
 // tier: 'mobile' or 'desktop'. onProgress gets { loaded, total } in bytes; total is 0 if unknown.
 // `renderer` may be a promise: it tells which compressed texture formats the video card reads.
 export async function loadMachine({ tier, renderer, onProgress }) {
@@ -32,8 +35,8 @@ async function download(url, priority, onProgress) {
   const response = await fetch(url, { priority });
   if (!response.ok) throw new Error(`${url.pathname}: ${response.status}`);
   if (!onProgress || !response.body) return response.arrayBuffer();
-  // With compression on the way, Content-Length counts other bytes than the ones that arrive here.
-  const total = response.headers.get('Content-Encoding') ? 0 : Number(response.headers.get('Content-Length')) || 0;
+  const total = SIZES[url.pathname.split('/').pop()]
+    ?? (response.headers.get('Content-Encoding') ? 0 : Number(response.headers.get('Content-Length')) || 0);
   const chunks = [];
   let loaded = 0;
   for (const reader = response.body.getReader(); ;) {

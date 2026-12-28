@@ -12,7 +12,7 @@ const PROFILES = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
 };
-const kind = (file) => (/\.glb$/.test(file) ? 'model' : /basis|draco/i.test(file) ? 'decoders' : 'page');
+const kind = (file) => (/\.glb$|table-/.test(file) ? 'model' : /basis|draco/i.test(file) ? 'decoders' : 'page');
 
 // The same counting code for every version of the site, whatever its files are called.
 const perf = `data:text/javascript,${encodeURIComponent(await readFile(new URL('../site/js/perf.js', import.meta.url), 'utf8'))}`;
@@ -32,19 +32,21 @@ for (const [name, profile] of Object.entries(PROFILES)) {
   const frame = await tab.evaluate(async (perfPath) => {
     const { counters } = await import(perfPath);
     const viewer = window.enigma;
+    const nextFrame = () => new Promise((resolve) => {
+      const done = () => { viewer.frameListeners.delete(done); resolve({ ...viewer.renderer.info.render }); };
+      viewer.frameListeners.add(done);
+      viewer.turn(0);
+    });
     viewer.finishIntro();
-    await new Promise((resolve) => viewer.frameListeners.add(resolve));
+    await nextFrame();
+    const quiet = await nextFrame();
     // The same frame while a part moves, when the shadows are drawn again.
-    const quiet = { ...viewer.renderer.info.render };
     viewer.renderer.shadowMap.needsUpdate = true;
-    const listeners = [...viewer.frameListeners];
-    listeners.forEach((listener) => viewer.frameListeners.delete(listener));
-    await new Promise((resolve) => { viewer.frameListeners.add(resolve); viewer.turn(0); });
-    const moving = { calls: viewer.renderer.info.render.calls, triangles: viewer.renderer.info.render.triangles };
+    const { calls, triangles } = await nextFrame();
     viewer.setActive(false);
     const { textureBytes } = counters(viewer);
     const { geometries, textures } = viewer.renderer.info.memory;
-    return { calls: quiet.calls, triangles: quiet.triangles, withShadows: moving, textureBytes: Math.round(textureBytes), geometries, textures, programs: viewer.renderer.info.programs.length };
+    return { calls: quiet.calls, triangles: quiet.triangles, withShadows: { calls, triangles }, textureBytes: Math.round(textureBytes), geometries, textures, programs: viewer.renderer.info.programs.length };
   }, perf);
   if (shots) {
     await mkdir(path.dirname(shots), { recursive: true });
