@@ -23,9 +23,9 @@ export async function loadCase() {
   return parseModel(bytes);
 }
 
-// Colour and relief of the table top, unpacked off the main thread.
+// Colour and relief of the table and the floor, unpacked off the main thread.
 export function loadTable({ tier }) {
-  return Promise.all([`table-${tier}.webp`, 'table-normal.webp'].map(async (name) => {
+  return Promise.all([`table-${tier}.webp`, 'table-normal.webp', 'table-fibres.webp', 'floor.webp'].map(async (name) => {
     const bytes = await download(new URL(name, ASSETS), 'high');
     return createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { imageOrientation: 'flipY', colorSpaceConversion: 'none' });
   }));

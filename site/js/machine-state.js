@@ -3,17 +3,20 @@
 import { createCables } from './cables.js';
 
 const DEG = Math.PI / 180;
-const SPEED = { lid: 1.1, flap: 1.5, cover: 1.4, cables: 0.85 }; // full travels per second
+const SPEED = { lid: 0.68, flap: 0.85, cover: 0.9, cables: 0.85 }; // full travels per second
 const ROTORS = ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'];
 const ROTOR_STEP = (Math.PI * 2) / 26;
-const ease = (t) => t * t * (3 - 2 * t);
+const STEP_SECONDS = 0.2; // how long a finger pushes the wheel to the next letter
+const WHEEL = { pull: 27 ** 2, drag: 27 * 1.05 }; // the wheel hangs on that finger like on a spring
+// Heavy things start and stop gently.
+const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
 export class MachineState {
   constructor() {
     // 0 is closed, 1 is open. For cables, 1 is plugged in.
     this.goal = { lid: 1, flap: 1, cover: 0 };
     this.now = { lid: 1, flap: 1, cover: 0, cables: 1 };
-    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, goal: 0 }]));
+    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, speed: 0, push: 0, goal: 0 }]));
     this.nodes = null;
   }
 
@@ -53,6 +56,26 @@ export class MachineState {
     this.apply();
   }
 
+  // A real wheel: it is pushed, picks up speed, runs a little past the letter, and the
+  // detent lever pulls it back into the notch.
+  turnRotor(rotor, dt) {
+    const rest = rotor.goal - rotor.angle;
+    if (Math.abs(rest) < 2e-4 && Math.abs(rotor.speed) < 0.01) {
+      const settled = rest === 0;
+      Object.assign(rotor, { angle: rotor.goal, push: rotor.goal, speed: 0 });
+      return !settled;
+    }
+    const steps = Math.ceil(dt * 240);
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      const left = rotor.goal - rotor.push;
+      rotor.push += Math.min(left, Math.max(ROTOR_STEP, left) / STEP_SECONDS * h); // several taps: faster
+      rotor.speed += ((rotor.push - rotor.angle) * WHEEL.pull - rotor.speed * WHEEL.drag) * h;
+      rotor.angle += rotor.speed * h;
+    }
+    return true;
+  }
+
   stepRotor(name) { this.rotors[name].goal += ROTOR_STEP; }
 
   // Moves everything towards its goal. Returns true while something still moves.
@@ -68,16 +91,14 @@ export class MachineState {
     // Parts wait for whatever is in their way.
     if (goal.lid || now.cover < 0.02) move('lid', goal.lid);
     if (!goal.cover || now.lid > 0.6) move('cover', goal.cover);
-    if (goal.flap || now.cables === 0) move('flap', goal.flap);
+    // Opening everything: the lid goes first, the front follows.
+    const lidFirst = goal.lid && now.lid < 0.25;
+    if (goal.flap ? !lidFirst : now.cables === 0) move('flap', goal.flap);
     if (!goal.flap || now.flap === 1) move('cables', goal.flap);
 
     let turning = false;
     for (const rotor of Object.values(this.rotors)) {
-      const delta = rotor.goal - rotor.angle;
-      if (Math.abs(delta) < 1e-4) continue;
-      rotor.angle += Math.abs(delta) < 0.004 ? delta : delta * Math.min(1, dt * 14);
-      turning = true;
-      this.moved = true;
+      if (this.turnRotor(rotor, dt)) turning = this.moved = true;
     }
     this.apply();
     return turning || ['lid', 'flap', 'cover'].some((part) => now[part] !== goal[part]) || now.cables !== goal.flap;

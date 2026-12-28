@@ -6,10 +6,15 @@ import { createHitAreas } from './hit-areas.js';
 import { tuneMaterials } from './materials.js';
 import { createRoom } from './room.js';
 import { createStandIn } from './stand-in.js';
-import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introLevels } from './intro.js';
+import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introDrift, introLevels, lampSwing } from './intro.js';
 
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Before the public launch: matchMedia('(prefers-reduced-motion: reduce)'), see docs/site-structure.md.
+// With animations switched off in the system, every movement here would be one jump.
+const reducedMotion = { matches: new URLSearchParams(location.search).has('calm') };
 const HOME = { target: new THREE.Vector3(0, 0.15, 0.01), theta: 0.5, phi: 1.047 };
+const STEADY_FRAMES = 6; // even frames in a row before the case may open
+const REHEARSAL_TRIANGLES = 60000; // new ones per frame
+const SINK = 0.0035; // the wood of the case hung this far above the table
 const DUST_SETTLES = 4; // seconds the dust keeps drifting after the last movement
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
@@ -65,6 +70,9 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   let intro = null;
   let dustTime = 0;
   let modelChanged = true;
+  let rehearsal = null;
+  let swing = 0; // how much of the lamp's swinging is left, 0..1
+  let swingStops = null; // called when it hangs still
   let tableLevel = null; // null until its pictures are here
   let viewMoved = false;
   let glide = null;
@@ -148,7 +156,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     const step = dt * (intro.skipped ? 5 : 1);
     if (intro.lamp || (intro.dark >= DARK_SECONDS && (model || standIn.userData.lifelike))) intro.lamp += step;
     else intro.dark += step;
-    if (intro.loaded && intro.lamp >= LAMP_SECONDS) {
+    // The first frames with the real model are the heaviest. They pass while nothing moves.
+    if (intro.loaded) intro.steady = dt < 0.04 ? intro.steady + 1 : 0;
+    if (intro.loaded) intro.since += dt;
+    const steady = intro.steady >= STEADY_FRAMES || intro.since > 0.8;
+    if (intro.open || (intro.loaded && steady && intro.lamp >= LAMP_SECONDS)) {
       if (!intro.open) {
         machine.setAll(true);
         changed();
@@ -157,19 +169,40 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     }
     if (tableLevel !== null && tableLevel < 1) {
       tableLevel = Math.min(1, tableLevel + dt / 0.5);
-      room.showTable(tableLevel);
+      room.table.show(tableLevel);
     }
     room.setLevels(introLevels(intro));
+    swingLamp(dt);
     const view = currentView();
     if (intro.placed) intro.zoom = THREE.MathUtils.clamp(intro.zoom * (view.distance / intro.placed), 0.6, 1.4);
     intro.placed = homeDistance() * (intro.calm ? 1 : introDistance(intro)) * intro.zoom;
-    place({ ...view, distance: intro.placed });
+    // Until the visitor takes over.
+    const drift = intro.calm || intro.touched || flight ? intro.drift : introDrift(intro);
+    place({ ...view, theta: view.theta + drift - intro.drift, distance: intro.placed });
+    intro.drift = drift;
     if (intro.open >= OPEN_SECONDS) endIntro();
   }
 
+  function swingLamp(dt) {
+    const wanted = !intro.calm && !model && !swingStops && standIn.userData.lifelike;
+    if (!swing && !wanted) return stopSwing();
+    swing = THREE.MathUtils.clamp(swing + (wanted ? dt / 0.6 : -dt / 0.8), 0, 1);
+    room.swingLamp(swing * swing * (3 - 2 * swing) * lampSwing(intro.lamp));
+    renderer.shadowMap.needsUpdate = true;
+    if (!swing) stopSwing();
+  }
+
+  function stopSwing() {
+    swing = 0;
+    room.swingLamp(0);
+    swingStops?.();
+    swingStops = null;
+  }
+
   function endIntro() {
+    stopSwing();
     intro = null;
-    if (tableLevel !== null) room.showTable(tableLevel = 1);
+    if (tableLevel !== null) room.table.show(tableLevel = 1);
     // A turn that outlives the intro keeps the distance where the intro left it.
     if (flight) flight.from.distance = flight.to.distance = currentView().distance;
     room.setLevels(REST_LEVELS);
@@ -186,7 +219,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     machine.jumpTo(false);
     modelChanged = true;
     flight = glide = null;
-    const run = { dark: 0, lamp: 0, open: 0, loaded: false, skipped: false, calm, zoom: 1, placed: 0 };
+    const run = { dark: 0, lamp: 0, open: 0, loaded: false, skipped: false, calm, zoom: 1, placed: 0, drift: 0, touched: false, steady: 0, since: 0 };
     intro = run;
     loaded.then(() => { run.loaded = true; }, () => {}); // a failed download is reported by the caller
     controls.maxDistance = Infinity;
@@ -218,6 +251,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (machine.moved || modelChanged) {
       renderer.shadowMap.needsUpdate = true;
       room.setFill(machine.now.cover);
+      room.table.setFlap(machine.now.flap);
     }
     modelChanged = false;
     const turned = controls.update() || viewMoved;
@@ -227,6 +261,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (reducedMotion.matches && !intro) dustTime = 0;
     if (!effects) dustTime = 0;
     if (dustTime) room.moveDust(dt * Math.min(1, dustTime / 2));
+    if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
     renderer.domElement.style.visibility = '';
     placePoints();
@@ -322,7 +357,10 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     if (intro || event.pointerType !== 'mouse' || event.buttons || event.target !== renderer.domElement) return;
     stage.classList.toggle('can-tap', Boolean(partUnder(event.clientX, event.clientY)));
   });
-  stage.addEventListener('pointerdown', () => { flight = glide = null; }, true);
+  stage.addEventListener('pointerdown', () => {
+    flight = glide = null;
+    if (intro) intro.touched = true;
+  }, true);
   stage.addEventListener('wheel', () => { flight = null; }, { capture: true, passive: true });
   controls.addEventListener('start', () => { trail = []; stage.classList.add('rotating'); invalidate(); });
   controls.addEventListener('end', () => { stage.classList.remove('rotating'); startGlide(); });
@@ -337,6 +375,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   });
 
   function turn(angle, tilt = 0) {
+    if (intro) intro.touched = true;
     const view = flight ? flight.to : currentView();
     flyTo({
       ...view,
@@ -373,6 +412,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   // Scrolled away or covered by another page: stop drawing altogether.
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
+    if (!onScreen) endRehearsal();
     last = 0;
     invalidate();
   }).observe(stage);
@@ -406,6 +446,59 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
     }
   }
 
+  // The first drawing of the machine is slow: a million triangles go to the graphics card and it
+  // finishes the shaders. So the parts are drawn a few per frame, for real, into one pixel
+  // that the picture of the same frame then covers.
+  async function rehearse(root) {
+    const batches = [[]];
+    const seen = new Set();
+    let triangles = 0;
+    root.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      mesh.visible = false;
+      triangles += ((mesh.geometry.index?.count ?? 0) / 3) * (mesh.count ?? 1);
+      if (triangles > REHEARSAL_TRIANGLES || !seen.has(mesh.material)) {
+        triangles = 0;
+        batches.push([]);
+      }
+      seen.add(mesh.material);
+      batches.at(-1).push(mesh);
+    });
+    await new Promise((resolve) => {
+      rehearsal = { root, batches, resolve };
+      invalidate();
+      if (!frame) endRehearsal(); // nobody is looking
+    });
+  }
+
+  function rehearseNext() {
+    const { root, batches } = rehearsal;
+    const batch = batches.shift();
+    const show = (on) => batch.forEach((mesh) => { mesh.visible = on; });
+    const culled = batch.map((mesh) => mesh.frustumCulled);
+    show(true);
+    batch.forEach((mesh) => { mesh.frustumCulled = false; });
+    scene.add(root);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+    renderer.setScissorTest(false);
+    renderer.shadowMap.needsUpdate = true;
+    scene.remove(root);
+    show(false);
+    batch.forEach((mesh, i) => { mesh.frustumCulled = culled[i]; });
+    if (!batches.length) endRehearsal();
+  }
+
+  function endRehearsal() {
+    if (!rehearsal) return;
+    const { root, resolve } = rehearsal;
+    rehearsal = null;
+    root.traverse((object) => { if (object.isMesh) object.visible = true; });
+    resolve();
+  }
+
   async function setTable(images) {
     const textures = images.map((image) => {
       const texture = new THREE.Texture(image);
@@ -417,14 +510,15 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       renderer.initTexture(texture);
       await nextFrame();
     }
-    room.setTable(...textures);
+    room.table.setPictures(...textures);
     tableLevel = intro ? 0 : 1;
-    room.showTable(tableLevel);
+    room.table.show(tableLevel);
     invalidate();
   }
 
   // A light model of the closed case, good enough to be seen under the lamp.
   async function setCase(root) {
+    root.position.y = -SINK;
     tuneMaterials(root);
     await warmUp(root);
     if (model) return; // the real one was faster
@@ -437,13 +531,19 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   }
 
   async function setMachine(root) {
+    root.position.y = -SINK;
     tuneMaterials(root);
+    machine.bind(root); // before the shaders are compiled: it changes those of the cables
     await warmUp(root);
+    machine.nodes.setCablesGone(0); // absent at the start, but they have to be ready too
+    await rehearse(root);
+    machine.apply();
+    // The machine takes the place of the closed case while the lamp hangs still.
+    if (swing) await new Promise((resolve) => { swingStops = resolve; });
     scene.remove(standIn);
     if (model) scene.remove(model);
     model = root;
     scene.add(root);
-    machine.bind(root);
     hits = createHitAreas(root);
     for (const point of points) point.node = root.name === point.on ? root : root.getObjectByName(point.on);
     modelChanged = true;
@@ -528,7 +628,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       active = on;
       last = 0;
       if (on) invalidate();
-      else { cancelAnimationFrame(frame); frame = 0; }
+      else { cancelAnimationFrame(frame); frame = 0; endRehearsal(); }
     },
     setCaseOpen(open) {
       machine.setAll(open);

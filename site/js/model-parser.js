@@ -3,6 +3,9 @@ import { GLTFLoader } from '../vendor/three/loaders/GLTFLoader.js';
 import { KTX2Loader } from '../vendor/three/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from '../vendor/three/libs/meshopt_decoder.module.js';
 
+// Unpacking a million triangles takes a while. In workers it does not stop the picture.
+MeshoptDecoder.useWorkers(2);
+
 // `bytes` and `renderer` may be promises.
 export async function parseModel(bytes, renderer, decoders) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

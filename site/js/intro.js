@@ -5,7 +5,7 @@
 // Each is the number of seconds spent in that part.
 export const DARK_SECONDS = 1.1;
 export const LAMP_SECONDS = 0.8; // before the case may open; the light keeps growing after that
-export const OPEN_SECONDS = 1.5;
+export const OPEN_SECONDS = 2.3;
 
 const ramp = (from, to, t) => {
   const x = Math.min(1, Math.max(0, (t - from) / (to - from)));
@@ -30,6 +30,16 @@ export function introDistance({ dark, lamp, open }) {
   const time = dark + lamp;
   const walk = 1.2 + 1.3 * Math.exp(-((time / 1.9) ** 2)) + 0.12 * Math.exp(-time / 6);
   return 1 + (walk - 1) * (1 - ramp(0, OPEN_SECONDS, open));
+}
+
+// While the lamp waits for the model it swings on its cord, and the viewer shifts a little from
+// foot to foot. Both are angles; `time` is seconds since the lamp went on.
+const SWING = 0.075;
+export function lampSwing(time) {
+  return SWING * ramp(0, 0.5, time) * (0.4 + 0.6 * Math.exp(-time / 9)) * Math.sin(time * 2.65);
+}
+export function introDrift({ lamp, open }) {
+  return 0.13 * Math.sin(lamp * 0.42) * ramp(0, 1.5, lamp) * (1 - ramp(0, OPEN_SECONDS, open));
 }
 
 export const REST_LEVELS = introLevels({ dark: 60, lamp: 60 });

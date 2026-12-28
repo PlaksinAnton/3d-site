@@ -1,6 +1,7 @@
 // The dark room around the machine: a plank table, one lamp above it, a light behind,
 // a blurred dugout in the distance and dust in the air.
 import * as THREE from 'three';
+import { createTable } from './table.js';
 
 const DUST_COUNT = 260;
 
@@ -14,49 +15,6 @@ function texture(width, height, draw) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
-}
-
-function contactShadow() {
-  return texture(128, 128, (ctx) => {
-    ctx.shadowColor = 'rgba(0,0,0,.85)';
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(24, 24, 80, 80);
-  });
-}
-
-const TABLE = [1.7, 0.045, 1.15]; // metres
-const TABLE_TINT = 0x6c665f; // darkens the raw wood
-
-function createTable() {
-  // One picture for the whole top. The edges show a strip of it in the same scale.
-  const geometry = new THREE.BoxGeometry(...TABLE);
-  const { uv, normal } = geometry.attributes;
-  for (let i = 0; i < uv.count; i++) {
-    if (normal.getY(i) === 0) uv.setY(i, uv.getY(i) * (TABLE[1] / TABLE[2]));
-  }
-  // Old dry planks. Nearly no shine, or in low light the whole top glows like a sheet of
-  // plastic. Only the pale, worn fibres are a little smoother.
-  const material = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 1, specularIntensity: 0.35 });
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      #ifdef USE_MAP
-        roughnessFactor = mix(1.0, 0.55, smoothstep(0.25, 0.6, dot(sampledDiffuseColor.rgb, vec3(0.4, 0.5, 0.1))));
-      #endif`);
-  };
-  const table = new THREE.Mesh(geometry, material);
-  table.name = 'Table';
-  table.position.set(0, -0.0225, 0.02);
-  table.receiveShadow = true;
-
-  // Soft darkness where the case meets the table: cheap, and it takes the weight.
-  const contact = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.44, 0.52).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false }),
-  );
-  contact.position.set(0, 0.0235, -0.028);
-  table.add(contact);
-  return table;
 }
 
 // Painted once, already out of focus: timber posts, plank walls, two far lights.
@@ -184,7 +142,7 @@ export function createRoom(scene, renderer) {
   lamp.target.position.set(0, 0.04, 0.02);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(2048, 2048);
-  Object.assign(lamp.shadow.camera, { near: 0.5, far: 2 });
+  Object.assign(lamp.shadow.camera, { near: 0.5, far: 2.4 });
   lamp.shadow.normalBias = 0.004;
   lamp.shadow.bias = -0.0004;
   lamp.shadow.radius = 5;
@@ -198,13 +156,23 @@ export function createRoom(scene, renderer) {
   const backdrop = createBackdrop();
   const dust = createDust();
   const table = createTable();
-  scene.add(table, lamp, lamp.target, back, backSide, backdrop, dust);
+  scene.add(table.group, lamp, lamp.target, back, backSide, backdrop, dust);
 
   let roomLevel = 0;
   let fill = 0;
   const showFill = () => { scene.environmentIntensity = 0.5 * roomLevel * (1 + 3 * fill); };
 
+  // It hangs on a cord from the ceiling, so swinging moves the whole pool of light.
+  const CORD = 1.4;
+  const rest = { lamp: lamp.position.clone(), target: lamp.target.position.clone() };
+  const reach = rest.lamp.distanceTo(rest.target) / CORD;
+
   return {
+    swingLamp(angle) {
+      const shift = Math.sin(angle) * CORD;
+      lamp.position.set(rest.lamp.x + shift, rest.lamp.y + (1 - Math.cos(angle)) * CORD, rest.lamp.z + shift * 0.35);
+      lamp.target.position.set(rest.target.x + shift * (1 + reach), rest.target.y, rest.target.z + shift * 0.35 * (1 + reach));
+    },
     moveDust: dust.userData.move,
     // Every level is 0..1.
     setLevels({ lamp: lampLevel, back: backLevel, room, dust: dustLevel }) {
@@ -230,17 +198,7 @@ export function createRoom(scene, renderer) {
       fill = level;
       showFill();
     },
-    // 0..1: it comes out of the dark instead of popping up.
-    showTable(level) { table.material.color.set(TABLE_TINT).multiplyScalar(level); },
-    // Until its pictures are here the table stays black, which nobody sees in the dark.
-    setTable(map, normalMap) {
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = normalMap.anisotropy = 16;
-      table.material.map = map;
-      table.material.normalMap = normalMap;
-      table.material.normalScale.setScalar(1.6);
-      table.material.needsUpdate = true;
-    },
+    table,
     setEffects(on) { dust.visible = on; },
     // The reflections exist only on the graphics card and are lost with its context.
     restore() { scene.environment = createReflections(renderer); },
