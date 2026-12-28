@@ -5,7 +5,7 @@ import { tube, merge } from './shapes.mjs';
 // All values in mm, in the axes of the machine.
 export function wiring() {
   // From the entry disc along the right side to the plugboard.
-  const main = [[55, 42, -56], [56, 31, -45], [66, 28, -32], [88, 20, -16], [98, 24, 8], [103, 38, 34], [106, 40, 52], [113, 41, 72], [113.5, 46, 100], [107, 53, 131]];
+  const main = [[55, 42, -56], [56, 31, -45], [66, 28, -32], [88, 20, -16], [98, 24, 8], [105.6, 38, 34], [108, 40, 52], [113, 41, 72], [113.5, 46, 100], [107, 53, 131]];
   // From the plugboard to the lamps and the contacts under the keys, and its end as a loop on the left.
   const second = [[110, 32, 131], [114, 31, 112], [113.5, 29, 86], [110, 28, 62], [101, 27, 36], [97, 44, 22], [96, 72, 20]];
   const loop = [[-92, 74, 6], [-90, 60, -10], [-93, 44, -22], [-95, 33, -26], [-94, 28, -14], [-92, 40, 4], [-92, 74, 24]];

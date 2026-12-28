@@ -4,14 +4,14 @@
 // Behind the thumbwheels three sprung levers with rollers hold the rotors in place. The black comb is the stop
 // that limits a step.
 // All values in mm, in the axes of the machine: x to the right, y up, z towards the viewer.
+import { AXIS, FRAME_TOP, LOW, PIVOT, TIP } from '../../site/js/stroke.js';
 import { DOWN, TILE, acrossX, lying, post, random, rect, roundX, screwAt, shaftX, sleeveX, spring, turned } from './kit.mjs';
 import { merge, move, placed, times } from './shapes.mjs';
 
-const { PI, cos, sin, hypot, asin } = Math;
-const FLOOR = 13, AXIS = [63, -75], ROTORS = { Left: -52, Middle: -14, Right: 24 }; // the axis of the rotors as y, z
+const { PI, cos, sin } = Math;
+const FLOOR = 13, ROTORS = { Left: -52, Middle: -14, Right: 24 };
 const LEFT = -102.5, RIGHT = 64.5; // inner faces of the side plates
-const LOW = [38, -129], MIDDLE = [61, -137], TOP = [81, -138]; // the shafts as y, z
-const PIVOT = [18, -10]; // the bolts of the frame
+const MIDDLE = [61, -137], TOP = [81, -138]; // the shafts as y, z
 
 // The edge of a thumbwheel; `a` counts from the bottom of a hollow.
 const CREST = 50.5, HOLLOW = 47.9, SHARP = 1.6, ROLLER = 3.6;
@@ -62,12 +62,12 @@ export function stepping() {
     // The pawl. Its chisel stands just off the ratchet, as with no key pressed: the tail rests on a round foot.
     // The right one is narrow and pushes at every key. The others also reach over the rim of the next rotor,
     // and take the tooth only where that rim has its notch.
-    const tip = [AXIS[1] - 38.75, AXIS[0] + 5.5];
+    const tip = [TIP[1], TIP[0]], top = tip[1] - 68.5; // the head is drawn for a tip at 68.5
     const lever = acrossX(local(LOW, [
-      [-133.6, 36, 3], [-133.4, 43, 3], [-125.5, 62, 6], [-124, 73.5, 1.2], [-118, 73.8, 1], tip, [tip[0] - 1.6, 64.8, 0.5], [-118.4, 63.2, 2],
+      [-133.6, 36, 3], [-133.4, 43, 3], [-125.5, 62 + top, 6], [-124, 73.5 + top, 1.2], [-118.3, 73.8 + top, 1], tip, [tip[0] - 1.6, 64.8 + top, 0.5], [-118.4, 63.2 + top, 2],
       [-124.4, 43, 6], [-123.8, 34.5, 5], [-109, 21.8, 2.6], [-113.6, 19.9, 0.8], [-129, 32.2, 3],
     ]), 10.5, 2.5);
-    const head = acrossX(local(LOW, [[-124, 73.3, 1], [-118, 73.6, 0.8], tip, [tip[0] - 1.6, 64.8, 0.4], [-123.4, 66.5, 1]]), 9.9, narrow ? 3.3 : 6.4);
+    const head = acrossX(local(LOW, [[-124, 73.3 + top, 1], [-118.3, 73.6 + top, 0.8], tip, [tip[0] - 1.6, 64.8 + top, 0.4], [-123.4, 66.5 + top, 1]]), 10.4, narrow ? 2.8 : 5.9);
     put(`Pawl_${name}`, 'steel', `Pawl_${name}`, lever, head, sleeveX([0, 0], 2.6, 4.9, 6.3, 4.2), sleeveX([0, 0], 2.6, 4.9, 13, 5));
     shaft.push(sleeveX([0, 0], 2.6, 5.6, x + 16.5, 3.6));
     coils.push(placed(spring(x + 7.5, x + 16.5, 3.9, 8), move(0, 0, 0)));
@@ -95,11 +95,11 @@ export function stepping() {
 
   // The frame: a black casting under the keys, and two steel arms along the floor to the low shaft.
   const cast = [], arms = [];
-  const beam = (x0, z0, x1, z1) => placed(lying(rect(x0, z0 - PIVOT[1], x1, z1 - PIVOT[1], 1), 24 - PIVOT[0], 8, { tile: TILE.bakelite, bevel: 0.6 }), move(0, 0, 0));
-  for (const z of [62, 80, 100, 124]) cast.push(beam(-104, z, 104, z + 4));
-  for (const x of [-104, -62, -21, 20, 59, 100]) cast.push(beam(x, 63, x + 4, 127));
+  const beam = (x0, z0, x1, z1) => placed(lying(rect(x0, z0 - PIVOT[1], x1, z1 - PIVOT[1], 1), 25.5 - PIVOT[0], FRAME_TOP - 25.5, { tile: TILE.bakelite, bevel: 0.6 }), move(0, 0, 0));
+  for (const z of [62, 76, 96, 116]) cast.push(beam(-104, z, 104, z + 4));
+  for (const x of [-104, -62, -21, 20, 59, 100]) cast.push(beam(x, 63, x + 4, 119));
   for (const x of [-99.6, 60.6]) {
-    arms.push(acrossX(local(PIVOT, [[-133.5, 35, 4], [-133.5, 42, 4], [-124.5, 42, 4], [-122, 30, 6], [-116, 22.5, 6], [58, 22.5, 2], [58, 31, 2], [66, 31, 2], [66, 14.4, 2], [-119, 14.4, 5]]), x, 2.4));
+    arms.push(acrossX(local(PIVOT, [[-133.5, 35, 4], [-133.5, 42, 4], [-124.5, 42, 4], [-122, 30, 6], [-116, 19, 6], [-38, 19, 8], [-24, 23, 8], [24, 22.5, 12], [58, 27, 2], [58, 31.4, 1], [66, 31.4, 1], [66, 21.6, 3], [24, 17.2, 14], [-4, 14.4, 12], [-119, 14.4, 5]]), x, 2.4));
     const inner = x < 0 ? x + 2.4 : x - 7;
     grey.push(acrossX([[-16, FLOOR, 0], [-16, 21, 3], [-4, 21, 3], [-4, FLOOR, 0]], inner, 7)); // the block on the floor
     steel.push(screwAt([x < 0 ? x - 0.1 : x + 2.5, ...PIVOT], x < 0 ? '-x' : '+x', 3.6, 1.4));

@@ -2,6 +2,7 @@
 //   node compare.mjs mobile|desktop [view,view...] [flat|lit|dark]
 //   node compare.mjs case closed [light]: the closed case next to the closed model
 // Needs Playwright with Chromium. Pictures go to out/: compare-* has both, new-* only the built file.
+import { keyStroke } from '../../site/js/stroke.js';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -41,7 +42,8 @@ const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(
 const model = (await loader.loadAsync('/model.glb')).scene; scene.add(model);
 if (new URLSearchParams(location.search).has('built')) (await import('/site/js/materials.js')).tuneMaterials(model);
 else model.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = !o.material.transparent && !o.material.transmission; } });
-// angle round, angle down, distance, target, lid, flap, cover
+// angle round, angle down, distance, target, lid, flap, cover, shield, press
+const STROKE = ${JSON.stringify(Array.from({ length: 11 }, (_, t) => keyStroke(t / 10)))};
 const VIEWS = {
   home: [.5, 1.047, 1.45, [0, .15, .01], 1, 1, 0], hinge: [.35, .95, .34, [.03, .01, .165], 1, 1, 0], corner: [.75, 1.25, .22, [.135, .11, .16], 0, 0, 0], ajar: [.6, 1.2, .4, [.05, .03, .165], 1, .5, 0], digits: [.25, .72, .07, [-.02, .11, -.045], 1, 1, 1],
   front: [0, .9, .75, [0, .08, .05], 1, 1, 0], keys: [.3, .75, .33, [0, .11, .08], 1, 1, 0],
@@ -51,6 +53,7 @@ const VIEWS = {
   wall: [1.35, 1.25, .32, [.14, .06, .02], 1, 1, 0], near: [1.45, 1.35, .2, [.14, .055, .03], 1, 1, 0], bolts: [.4, .5, .08, [.112, .105, .02], 1, 1, 0],
   drums: [.45, .8, .13, [-.02, .115, -.06], 1, 1, 1], keytops: [.3, .8, .11, [.02, .12, .09], 1, 1, 0],
   top: [0, .5, .62, [0, .1, -.02], 1, 1, 0], dial: [.1, .5, .2, [.08, .105, -.04], 1, 1, 0], step: [1.2, 1.1, .3, [.03, .1, .1], 1, 1, 0], left: [-.5, .7, .26, [-.09, .08, -.08], 1, 1, 1], board: [.3, .55, .2, [.095, .085, -.045], 1, 1, 1], inlid: [0, 1.32, .75, [0, .28, -.21], 1, 1, 0], stay: [1, 1.1, .5, [.12, .16, -.13], 1, 1, 0], stayhalf: [1, 1.1, .5, [.12, .16, -.13], .5, 1, 0], lock: [.2, 1.1, .3, [0, .08, .17], 0, 0, 0], corner2: [-.5, 1, .35, [-.12, .06, .19], 1, 1, 0], rear: [2.9, 1.1, .7, [0, .08, -.1], 0, 0, 0], shield: [.3, .6, .22, [-.015, .11, -.07], 1, 1, 0], shieldup: [.3, .6, .25, [-.015, .11, -.07], 1, 1, 0, 1], frame: [0, 1.45, .3, [0, .035, .1], 1, 1, 0, 0, 1],
+  strokeA: [2.2, .75, .15, [.03, .07, -.11], 2.2, 1, 2.2], strokeB: [2.2, .75, .15, [.03, .07, -.11], 2.2, 1, 2.2, 0, 10], strokeC: [2.2, .75, .15, [.03, .07, -.11], 2.2, 1, 2.2, 0, 5], down: [.9, 1.15, .2, [.0, .11, .1], 1, 1, 0, 0, 10], notch: [.2, .35, .13, [.0, .1, -.08], 1, 1, 1], dots: [.15, .5, .1, [-.02, .1, -.06], 1, 1, 1],
   sill: [.15, 1.45, .1, [.02, .012, .175], 0, 0, 0], sheet: [.5, .75, .09, [-.06, .108, -.03], 1, 1, 0], catch: [.15, 1.35, .24, [-.005, .43, -.265], 1, 1, 0], tests: [.2, .7, .11, [.095, .085, .015], 1, 1, 1], finger: [-.35, .7, .16, [-.085, .1, -.09], 1, 1, 1],
   pawls: [.35, .42, .2, [0, .07, -.125], 1, 1, 1], pawls2: [.75, .95, .2, [.0, .06, -.125], 1, 1, 1], pawls3: [2.6, .6, .28, [0, .07, -.12], 1, 1, 1], mask: [.3, 1.3, .32, [0, .24, -.17], 1, 1, 1], mask2: [.35, 1.55, .13, [.05, .27, -.17], 1, 1, 1], hook: [1.2, 1.2, .1, [.14, .1, .06], 1, 1, 0], lamps: [0, .55, .3, [0, .09, .02], 1, 1, 1],
   bulbs: [.4, .9, .09, [.02, .095, .0], 1, 1, 1], plaque: [0, 1.45, .75, [0, .26, -.2], 1, 1, 0],
@@ -59,13 +62,23 @@ const VIEWS = {
 const { createStay } = await import('/site/js/linkages.js');
 const stays = model.getObjectByName('Lid_Stay_L') && ['L', 'R'].map((side) => { model.getObjectByName('Case_Lid').rotation.x = 0; return createStay(model, side); });
 window.shoot = (name) => {
-  const [theta, phi, distance, target, lid, flap, cover, shield = 0] = VIEWS[name], node = (n) => model.getObjectByName(n);
+  const [theta, phi, distance, target, lid, flap, cover, shield = 0, press = 0] = VIEWS[name], node = (n) => model.getObjectByName(n);
   if (node('Case_Lid')) {
     node('Case_Lid').rotation.x = -105 * deg * lid; node('Case_Flap').rotation.x = 90 * deg * flap; node('Cover').rotation.x = -100 * deg * cover;
     if (node('Rotor_Shield')) node('Rotor_Shield').rotation.x = -100 * deg * shield;
     stays?.forEach((set) => set());
     for (let i = 1; i < 7; i++) node('Cable_' + i).visible = flap === 1;
   }
+  // A press of the key S in tenths; the left pawl finds no notch.
+  const pose = STROKE[press], turn = (n, x) => { if (node(n)) node(n).rotation.x = x; };
+  turn('Step_Frame', pose.frame); turn('Pawl_Left', pose.slide);
+  for (const side of ['Middle', 'Right']) { turn('Pawl_' + side, pose.pawl); turn('Rotor_' + side, pose.rotor); }
+  node('Key_All')?.traverse((mesh) => {
+    if (!mesh.isInstancedMesh) return;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); const e = m.elements; if (Math.abs(e[12] + .06) < .001 && Math.abs(e[14] - .098) < .001) { mesh.userData.up ??= e[13]; e[13] = mesh.userData.up - pose.drop / 1000; mesh.setMatrixAt(i, m); } }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
   const at = new THREE.Vector3(...target);
   camera.position.setFromSphericalCoords(distance, phi, theta).add(at); camera.lookAt(at);
   renderer.render(scene, camera);

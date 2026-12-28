@@ -28,6 +28,9 @@ const FRAMES = {
     radius: 37.5,
     from([u, v, n]) { const a = 0.62 + u / this.radius; return [v - 87, 63 + n * Math.cos(a), -75 + n * Math.sin(a)]; },
   },
+  // The bare drum of a rotor between its ring and its wheel, and its right face.
+  RotorDrum: { radius: 33.5, from([u, v, n]) { const a = u / this.radius; return [v, n * Math.cos(a), n * Math.sin(a)]; } },
+  RotorFace: { from: ([u, v, n]) => [n, v, -u] },
   up: { to: ([x, y, z]) => [x, -z, y], from: ([u, v, n]) => [u, n, -v] },
 };
 const frameOf = (node) => (node.startsWith('Rotor_') ? FRAMES.Rotor : FRAMES.up);
@@ -52,6 +55,14 @@ function newLines() {
   // The plate with the number. The museum hides the number of its machine, so there is only the maker, /jla/, and the year.
   put('Body', 'up', WHITE, 90.33, 'A', { size: 3, at: [0, -126.4] });
   put('Body', 'up', WHITE, 90.33, '/jla/42', { size: 2.4, at: [0, -133] });
+  // Each rotor bears its number: as dots on the drum, and on its face with the number of the machine.
+  ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'].forEach((rotor, i) => {
+    for (let k = 0; k <= i; k++) {
+      const dot = Array.from({ length: 24 }, (_, j) => [-6 + (k - i / 2) * 2.4 + 0.6 * Math.cos((j * Math.PI) / 12), 2.2 + 0.6 * Math.sin((j * Math.PI) / 12)]);
+      lines.push({ group: `${rotor}:marks`, frame: FRAMES.RotorDrum, engraved: true, color: INK, n: 33.54, fine: 1, contours: [dot], min: [0, 1].map((c) => Math.min(...dot.map((p) => p[c]))), max: [0, 1].map((c) => Math.max(...dot.map((p) => p[c]))) });
+    }
+    for (const [text, size, y] of [['I'.repeat(i + 1), 3.6, 11.4], ['A13852', 2, -12]]) lines.push({ group: `${rotor}:marks`, frame: FRAMES.RotorFace, engraved: true, color: WHITE, n: 16.04, fine: 0.5, ...set(text, { size, at: [0, y] }) });
+  });
   // The instructions in the lid.
   const memo = (text, options, fine = 0.5) => put('Case_Lid', 'down', INK, -35.77, text, options, fine);
   memo('Zur Beachtung!', { font: 'jostBold', size: 5.2, at: [0, 211.4] });
@@ -85,7 +96,7 @@ export function buildLabels(parts) {
       return { flat, index: part.index, ...bounds(flat) };
     });
     for (const line of cluster(letters)) for (const run of split(line)) {
-      patches.push({ group: pieces[0].group, color: pieces[0].node.startsWith('Rotor_') ? TEXT.Ink_Black : TEXT[pieces[0].material], frame, letters: run, ...boxOf(run) });
+      patches.push({ group: pieces[0].node.startsWith('Key_') ? 'Key_Letters' : pieces[0].group, color: pieces[0].node.startsWith('Rotor_') ? TEXT.Ink_Black : TEXT[pieces[0].material], frame, letters: run, ...boxOf(run) });
     }
   }
 
@@ -168,7 +179,7 @@ function split(line) {
   return runs;
 }
 
-function patchMesh({ group, color, frame, min, max, x, y, w, h, scale }) {
+function patchMesh({ group, color, frame, engraved = !!frame.radius, min, max, x, y, w, h, scale }) {
   const margin = SPREAD / scale, columns = frame.radius ? 8 : 1;
   const position = [], normal = [], uv = [], colors = [], index = [];
   for (let c = 0; c <= columns; c++) for (const r of [0, 1]) {
@@ -180,5 +191,5 @@ function patchMesh({ group, color, frame, min, max, x, y, w, h, scale }) {
     colors.push(...color);
     if (c) index.push(c * 2 - 2, c * 2, c * 2 - 1, c * 2 - 1, c * 2, c * 2 + 1);
   }
-  return { group, material: 'Enigma_Label', engraved: !!frame.radius, position: Float32Array.from(position), normal: Float32Array.from(normal), uv: Float32Array.from(uv), color: Float32Array.from(colors), index: Uint32Array.from(index) };
+  return { group, material: 'Enigma_Label', engraved, position: Float32Array.from(position), normal: Float32Array.from(normal), uv: Float32Array.from(uv), color: Float32Array.from(colors), index: Uint32Array.from(index) };
 }
