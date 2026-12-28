@@ -4,6 +4,7 @@ import { bounds } from './source.mjs';
 import { fillTriangle, packRows } from './pack.mjs';
 
 const TEXT = { Ink_Black: [0.018, 0.017, 0.016], Paint_White: [0.68, 0.66, 0.58], Film_Letters: [0.62, 0.58, 0.46] };
+const RED = [0.52, 0.035, 0.02];
 export const isText = (part) => part.material in TEXT;
 const SHEET = 4096, PAD = 6, SUPER = 4;
 export const SPREAD = 8; // pixels around a letter in which its distance is known
@@ -19,6 +20,11 @@ const FRAMES = {
     radius: 38,
     to([x, y, z]) { return [Math.atan2(z, y) * this.radius, x, Math.hypot(y, z)]; },
     from([u, v, n]) { const a = u / this.radius; return [v, n * Math.cos(a), n * Math.sin(a)]; },
+  },
+  // The drum on the left; its axis lies at y 63, z -75. Lines run round it, as on the rotors.
+  Drum: {
+    radius: 38,
+    from([u, v, n]) { const a = 0.62 + u / this.radius; return [v - 87, 63 + n * Math.cos(a), -75 + n * Math.sin(a)]; },
   },
   up: { to: ([x, y, z]) => [x, -z, y], from: ([u, v, n]) => [u, n, -v] },
 };
@@ -44,6 +50,9 @@ export function buildLabels(parts) {
     }
   }
 
+  const mark = drawnB();
+  patches.push({ group: 'Body', color: RED, frame: FRAMES.Drum, letters: [mark], ...boxOf([mark]) });
+
   // The largest scale (pixels per mm) at which everything fits.
   let scale = 60;
   const place = () => {
@@ -68,6 +77,26 @@ export function buildLabels(parts) {
 
   const meshes = patches.map((p) => patchMesh(p, scale));
   return { meshes, alpha, size: SHEET, scale };
+}
+
+// The red B of the reflector: on the real one a line of even width, engraved and filled with paint.
+// Up on the letter is back on the drum.
+function drawnB(width = 0.62) {
+  const round = (x, y, r, from, to) => Array.from({ length: 13 }, (_, i) => { const a = from + ((to - from) * i) / 12; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
+  const q = Math.PI / 2;
+  const lines = [
+    [[-1.75, 0.1], [-1.75, 2.5], ...round(0.55, 1.3, 1.2, q, -q), [-1.75, 0.1]],
+    [[-1.75, 0.1], ...round(0.6, -1.2, 1.3, q, -q), [-1.75, -2.5], [-1.75, 0.1]],
+  ];
+  const flat = [], index = [];
+  const fan = (points) => { const first = flat.length / 3; for (const [x, y] of points) flat.push(-y, x, 38.03); for (let i = 2; i < points.length; i++) index.push(first, first + i - 1, first + i); };
+  for (const line of lines) line.forEach(([x, y], i) => {
+    fan(round(x, y, width / 2, 0, 4 * q));
+    if (!i) return;
+    const [a, b] = line[i - 1], l = Math.hypot(x - a, y - b) || 1, dx = ((y - b) / l) * (width / 2), dy = (-(x - a) / l) * (width / 2);
+    fan([[a + dx, b + dy], [x + dx, y + dy], [x - dx, y - dy], [a - dx, b - dy]]);
+  });
+  return { flat: Float32Array.from(flat), index: Uint32Array.from(index), ...bounds(flat) };
 }
 
 const boxOf = (letters) => ({
@@ -110,5 +139,5 @@ function patchMesh({ group, color, frame, min, max, x, y, w, h }, scale) {
     colors.push(...color);
     if (c) index.push(c * 2 - 2, c * 2, c * 2 - 1, c * 2 - 1, c * 2, c * 2 + 1);
   }
-  return { group, material: 'Enigma_Label', position: Float32Array.from(position), normal: Float32Array.from(normal), uv: Float32Array.from(uv), color: Float32Array.from(colors), index: Uint32Array.from(index) };
+  return { group, material: 'Enigma_Label', engraved: !!frame.radius, position: Float32Array.from(position), normal: Float32Array.from(normal), uv: Float32Array.from(uv), color: Float32Array.from(colors), index: Uint32Array.from(index) };
 }
