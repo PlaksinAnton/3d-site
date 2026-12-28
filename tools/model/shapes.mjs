@@ -60,28 +60,34 @@ export function lathe(points, { segments = 64, tile = 40, grain = 'turned', step
 }
 
 // Cuts a flat outline out of a plate that lies from y = 0 to y = height, with rounded rims.
-// Outline points are [x, z, rounding] with z towards the viewer, counterclockwise seen from above.
-export function plate(outline, height, { bevel = 0.2, tile = 40, cap = true, bottom = true, steps = 2, smooth = false } = {}) {
-  const edge = fillet(outline.map(([x, z, r]) => [x, -z, r]), { closed: true, steps: 3, smooth });
-  const out = blank(), n = edge.length;
-  const rows = [];
+// Outline points are [x, z, rounding] with z towards the viewer, counterclockwise seen from above; the outlines
+// of `holes` are written the same way.
+export function plate(outline, height, { bevel = 0.2, tile = 40, cap = true, bottom = true, steps = 2, smooth = false, holes = [] } = {}) {
+  const flat = (line) => line.map(([x, z, r]) => [x, -z, r]);
+  const edges = [fillet(flat(outline), { closed: true, steps: 3, smooth }),
+    ...holes.map((line) => fillet(flat(line).reverse(), { closed: true, steps: 6, smooth: line[0].length < 3 }))];
+  const out = blank(), rows = [];
   for (let s = 0; s <= steps && bottom; s++) { const a = (s / steps) * (PI / 2); rows.push([bevel * (1 - sin(a)), bevel * (1 - cos(a)), sin(a), -cos(a)]); }
   if (!bottom) rows.push([0, 0, 1, 0]);
   for (let s = 0; s <= steps; s++) { const a = (s / steps) * (PI / 2); rows.push([bevel * (1 - cos(a)), height - bevel * (1 - sin(a)), cos(a), sin(a)]); }
-  const lengths = [0];
-  for (let i = 0; i < n; i++) { const a = edge[i], b = edge[(i + 1) % n]; lengths.push(lengths[i] + hypot(b.x - a.x, b.y - a.y)); }
-  for (const [inset, y, side, up] of rows) for (let i = 0; i <= n; i++) {
-    const p = edge[i % n];
-    out.position.push(p.x - p.nx * inset, y, -(p.y - p.ny * inset));
-    out.normal.push(p.nx * side, up, -p.ny * side);
-    out.uv.push(lengths[i] / tile, y / tile);
+  for (const edge of edges) {
+    const n = edge.length, start = out.position.length / 3, lengths = [0];
+    for (let i = 0; i < n; i++) { const a = edge[i], b = edge[(i + 1) % n]; lengths.push(lengths[i] + hypot(b.x - a.x, b.y - a.y)); }
+    for (const [inset, y, side, up] of rows) for (let i = 0; i <= n; i++) {
+      const p = edge[i % n];
+      out.position.push(p.x - p.nx * inset, y, -(p.y - p.ny * inset));
+      out.normal.push(p.nx * side, up, -p.ny * side);
+      out.uv.push(lengths[i] / tile, y / tile);
+    }
+    for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < n; i++) {
+      const p = start + r * (n + 1) + i, q = p + n + 1;
+      if (lengths[i + 1] - lengths[i] > 1e-6) out.index.push(p, p + 1, q + 1, p, q + 1, q);
+    }
   }
-  for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < n; i++) {
-    const p = r * (n + 1) + i, q = p + n + 1;
-    if (lengths[i + 1] - lengths[i] > 1e-6) out.index.push(p, p + 1, q + 1, p, q + 1, q);
-  }
-  const rim = edge.map((p) => new Vector2(p.x - p.nx * bevel, p.y - p.ny * bevel));
-  const faces = ShapeUtils.triangulateShape(rim, []);
+  // Corners give two points on one spot; the cutter wants each spot once.
+  const rims = edges.map((edge) => edge.map((p) => new Vector2(p.x - p.nx * bevel, p.y - p.ny * bevel))
+    .filter((p, i, all) => !holes.length || p.distanceTo(all[(i + 1) % all.length]) > 1e-4));
+  const faces = ShapeUtils.triangulateShape(rims[0], rims.slice(1)), rim = rims.flat();
   for (const up of [...(cap ? [1] : []), ...(bottom ? [-1] : [])]) {
     const first = out.position.length / 3;
     for (const p of rim) {

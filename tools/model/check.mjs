@@ -4,10 +4,11 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { MOVING, SOURCE, bounds, readSource } from './source.mjs';
+import { refit } from './redesign.mjs';
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
-const source = await readSource();
+const source = refit(await readSource());
 const problems = [];
 
 // Box of a group in its own space, in millimetres.
@@ -28,7 +29,8 @@ function builtBox(node) {
   return bounds(points);
 }
 
-for (const name of ['mobile', 'desktop']) {
+// The site loads the desktop file. The mobile file keeps an old look, name it to check it: node check.mjs mobile
+for (const name of process.argv.length > 2 ? process.argv.slice(2) : ['desktop']) {
   const path = new URL(`../../site/assets/enigma-${name}.glb`, import.meta.url).pathname;
   const root = (await io.read(path)).getRoot();
   const nodes = Object.fromEntries(root.listNodes().map((n) => [n.getName(), n]));

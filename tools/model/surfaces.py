@@ -1,6 +1,6 @@
-"""Draws the seamless materials of the machine: paint, metal, satin, bakelite and wood.
+"""Draws the seamless materials of the machine: paint, metal, satin, bakelite, wood and its end grain.
 
-    python3 surfaces.py [paint|metal|satin|bakelite|wood ...]
+    python3 surfaces.py [paint|metal|satin|bakelite|wood|endgrain ...]
 
 Every material is a square that repeats without a visible seam. It gives three pictures in out/tiles/:
   <name>_color   colour, close to white where the model tints it (metal, bakelite)
@@ -117,33 +117,35 @@ def paint():
 
 
 def metal():
-    """Nickel, steel or brass, tinted by the model: polishing lines, dull patches, small pits. Tile: 40 mm."""
+    """Nickel, steel or brass, tinted by the model: polishing lines, handling scratches, a few small pits.
+    Dull patches stay faint: strong ones look like zinc coating. Tile: 40 mm."""
     rng = np.random.default_rng(5)
     lines = noise(rng, 60, 900, 0.35, 28)
     cross = noise(rng, 40, 700, 0.4, 5)
     cloud, patches = noise(rng, 1, 10, 1.3), noise(rng, 4, 80, 1.3)
     fine, deep = strokes(rng, 420, 200, 1), strokes(rng, 30, 160, 2)
-    pits = step(noise(rng, 90, 420, 0.4), 3.0, 3.8)
+    pits = step(noise(rng, 90, 420, 0.4), 3.4, 4.1)
     dull = step(patches + cloud * 0.6, 0.5, 2.4)
-    color = 0.90 * np.exp(cloud * 0.03 + lines * 0.02) * (1 - dull * 0.10) * (1 - pits * 0.4)
+    color = 0.90 * np.exp(cloud * 0.03 + lines * 0.02) * (1 - dull * 0.03) * (1 - pits * 0.4)
     tone = np.stack([color, color * (1 - dull * 0.03), color * (1 - dull * 0.09)], -1)
-    rough = 0.27 + dull * 0.09 + lines * 0.034 + cross * 0.018 + fine * 0.10 + pits * 0.3 + cloud * 0.02
-    height = lines * 0.35 + cross * 0.2 - fine * 0.7 - deep * 2.2 - pits * 2.5 + patches * 0.4
+    rough = 0.29 + dull * 0.03 + lines * 0.034 + cross * 0.018 + fine * 0.10 + pits * 0.3 + cloud * 0.012
+    height = lines * 0.35 + cross * 0.2 - fine * 0.7 - deep * 2.2 - pits * 2.0 + patches * 0.1
     save('metal', tone, 0.5 + 0.2 * noise(rng, 6, 200, 0.9), np.clip(rough, 0.14, 0.8), 1, height, 0.075)
 
 
 def satin():
-    """Nickel silver and aluminium turned on a lathe, dulled by handling: fine lines around the axis. Tile: 40 mm."""
+    """Nickel silver and aluminium turned on a lathe: fine lines around the axis, hair scratches from handling
+    along them, a few pinpricks of corrosion. No clouds or stains: they read as mould, not as metal. Tile: 40 mm."""
     rng = np.random.default_rng(12)
-    lines = noise(rng, 120, 1000, 0.2, 60)
-    cloud, hands = noise(rng, 1, 7, 1.3), noise(rng, 3, 40, 1.4)
-    fine, deep = strokes(rng, 260, 150, 1), strokes(rng, 20, 120, 2)
-    stain = step(noise(rng, 3, 90, 1.2), 2.0, 3.4)
-    color = 0.93 * np.exp(cloud * 0.025 + hands * 0.02 + lines * 0.018) * (1 - stain * 0.22)
-    tone = np.stack([color, color * (1 - stain * 0.04), color * (1 - stain * 0.12)], -1)
-    rough = 0.40 + hands * 0.018 + lines * 0.03 + stain * 0.12 + fine * 0.05
-    height = lines * 0.5 - fine * 0.6 - deep * 2.0 + hands * 0.2
-    save('satin', tone, 0.5 + 0.2 * noise(rng, 6, 200, 0.9), np.clip(rough, 0.25, 0.7), 0.92, height, 0.06)
+    lines, broad = noise(rng, 120, 1000, 0.2, 60), noise(rng, 12, 120, 0.6, 40)
+    around = strokes(rng, 240, 260, 1, angle=0, spread=0.10)
+    across = strokes(rng, 60, 70, 1)
+    pits = step(noise(rng, 160, 520, 0.3), 3.8, 4.4)
+    color = 0.92 * np.exp(lines * 0.016 + broad * 0.010) * (1 - pits * 0.6) + around * 0.03
+    tone = np.stack([color, color * (1 - pits * 0.05), color * (1 - pits * 0.15)], -1)
+    rough = 0.37 + lines * 0.03 + broad * 0.012 + around * 0.08 + across * 0.05 + pits * 0.3
+    height = lines * 0.5 + broad * 0.25 - around * 1.1 - across * 0.7 - pits * 2.5
+    save('satin', tone, 0.5 + 0.2 * noise(rng, 6, 200, 0.9), np.clip(rough, 0.25, 0.7), 0.95, height, 0.06)
 
 
 def bakelite():
@@ -205,6 +207,25 @@ def wood():
     save('wood', color, 0.5 + 0.2 * noise(rng, 6, 160, 0.9, 5), np.clip(rough, 0.3, 0.9), 0, height, 0.13)
 
 
-for name in sys.argv[1:] or ('paint', 'metal', 'satin', 'bakelite', 'wood'):
+def endgrain():
+    """Oak sawn across the grain: yearly rings with a row of open pores each, and pale rays across them. Tile: 64 mm."""
+    rng = np.random.default_rng(31)
+    y, x = np.mgrid[0:SIZE, 0:SIZE] / SIZE
+    bend = np.sin(2 * np.pi * x) * 0.9 + noise(rng, 1, 4, 1.2) * 0.35 + noise(rng, 5, 30, 1.2) * 0.06
+    ring = (y * 20 + bend) % 1
+    early = np.clip(1 - np.abs(ring - 0.14) / 0.17, 0, 1)
+    pores = step(noise(rng, 110, 260, 0.1), 0.75, 1.25) * step(early, 0.05, 0.4)
+    small = step(noise(rng, 200, 420, 0.1), 1.7, 2.2) * (1 - early) * step(noise(rng, 6, 40, 0.8, 0.4), 0.0, 1.0)
+    rays = step(noise(rng, 20, 420, 0.15, 24).T, 1.5, 2.6)
+    saw = noise(rng, 30, 220, 0.4, 14)
+    cloud = noise(rng, 1, 8, 1.3)
+    tone = np.exp(cloud * 0.08 + saw * 0.03) * (1.15 - 0.42 * step(ring, 0.25, 0.95)) * (1 - pores * 0.8) * (1 - small * 0.4) * (1 + rays * 0.28)
+    color = tone[..., None] * np.array([0.122, 0.060, 0.026])  # the cut drinks more varnish, so it is darker
+    rough = 0.60 + pores * 0.2 + saw * 0.03 - rays * 0.05
+    height = -pores * 3.0 - small * 1.2 + saw * 0.5 + rays * 0.4
+    save('endgrain', color, 0.5 + 0.2 * noise(rng, 6, 160, 0.9), np.clip(rough, 0.35, 0.95), 0, height, 0.10)
+
+
+for name in sys.argv[1:] or ('paint', 'metal', 'satin', 'bakelite', 'wood', 'endgrain'):
     set_size(WOOD_SIZE if name == 'wood' else SIZE_OF_TILE)
     globals()[name]()

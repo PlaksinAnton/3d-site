@@ -1,6 +1,6 @@
 // Look of the model's materials, by their names in the GLB.
 import * as THREE from 'three';
-import { addWear, rimGlass, sharpenLetters } from './surface.js';
+import { addWear, engrave, rimGlass, sharpenLetters } from './surface.js';
 
 // Real refraction renders the scene twice. Thin glass looks the same as a nearly clear
 // surface that only reflects (docs/3d-notes.md.md, item 11).
@@ -18,7 +18,7 @@ export function tuneMaterials(root) {
     const { material } = object;
     const look = GLASS[material.name];
     // Lamps and jacks stand deep or flat: their shadows are not seen, only paid for.
-    object.castShadow = !look && material.name !== 'Enigma_Label' && !/^(Bulb|Jack)/.test(object.name || object.parent.name);
+    object.castShadow = !look && !/Label|Engraving/.test(material.name) && !/^(Bulb|Jack)/.test(object.name || object.parent.name);
     object.receiveShadow = true;
     if (look) {
       if (!glass.has(material.name)) {
@@ -39,6 +39,7 @@ export function tuneMaterials(root) {
       material.envMapIntensity = 0.4;
       sharpenLetters(material);
     }
+    else if (material.name === 'Enigma_Engraving') engrave(material);
     else addWear(material);
   });
 }

@@ -7,7 +7,7 @@ import { meshopt } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { BODY, MOVING } from './source.mjs';
-import { buildLabels } from './labels.mjs';
+import { SPREAD, buildLabels } from './labels.mjs';
 import { bakeWear } from './bake.mjs';
 import { machine } from './redesign.mjs';
 import { placed, times, turn } from './shapes.mjs';
@@ -26,7 +26,8 @@ const VARIANTS = {
   // The best picture, whatever it weighs. Every device loads this one until the look is approved.
   desktop: { shape: { detail: 0.01, segments: 128, bulbs: 64, fine: 5, rings: 64 }, wood: 3072, tile: 2048, orm: 1024, normal: 2048, woodNormal: 2048, wear: 4096, wearQuality: 255, label: 4096, quality: 255, fine: true },
 };
-const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
+const NAMES = { wood: 'Enigma_Wood', paint: 'Enigma_Paint', end: 'Enigma_EndGrain', metal: 'Enigma_Metal', satin: 'Enigma_Satin', bakelite: 'Enigma_Bakelite', cable: 'Enigma_Cable', glass: 'Glass_Window', bulb: 'Glass_Bulb', filter: 'Filter_Green' };
+const FILES = { end: 'endgrain' };
 const CLEAR = ['glass', 'bulb', 'filter'];
 const mm = 1000;
 const rank = (key) => (CLEAR.includes(key) ? 2 : key === 'label' ? 1 : 0);
@@ -48,12 +49,15 @@ async function buildModel(name, settings) {
     return result;
   };
 
-  const wear = texture('Enigma_Wear', await readPixels(wearFile), { srgb: false, quality: settings.wearQuality });
+  // Few rays per point leave grain in the baked picture; it would look like mottled dirt on clean metal.
+  const wear = texture('Enigma_Wear', await readPixels(await sharp(wearFile).median(3).png({ compressionLevel: 1 }).toBuffer()), { srgb: false, quality: settings.wearQuality });
   const maps = {};
+  // The cut ends of boards are small, half the size holds all of their rings and pores.
+  const size = (surface, wood, other) => (surface === 'wood' ? settings[wood] : surface === 'end' ? settings[other] / 2 : settings[other]);
   const tile = async (surface) => (maps[surface] ??= {
-    color: texture(`${surface}_color`, await resize(`${TILES}${surface}_color.png`, surface === 'wood' ? settings.wood : settings.tile), { srgb: true, quality: settings.quality }),
-    orm: texture(`${surface}_orm`, await resize(`${TILES}${surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
-    normal: texture(`${surface}_normal`, await resize(`${TILES}${surface}_normal.png`, surface === 'wood' ? settings.woodNormal : settings.normal), { srgb: false, quality: 'uastc', rdo: 3 }),
+    color: texture(`${surface}_color`, await resize(`${TILES}${FILES[surface] ?? surface}_color.png`, size(surface, 'wood', 'tile')), { srgb: true, quality: settings.quality }),
+    orm: texture(`${surface}_orm`, await resize(`${TILES}${FILES[surface] ?? surface}_orm.png`, settings.orm), { srgb: false, quality: settings.quality }),
+    normal: texture(`${surface}_normal`, await resize(`${TILES}${FILES[surface] ?? surface}_normal.png`, size(surface, 'woodNormal', 'normal')), { srgb: false, quality: 'uastc', rdo: 3 }),
   });
   const materials = {};
   // `key` tells apart the plugs of the cables: they fade, so they share no material with the rest.
@@ -82,16 +86,18 @@ async function buildModel(name, settings) {
   const label = document.createMaterial('Enigma_Label').setAlphaMode('BLEND').setRoughnessFactor(0.5).setMetallicFactor(0)
     .setBaseColorTexture(texture('Enigma_Label', letterSheet(labels, settings.label), { srgb: false, quality: 255 }));
 
-  await assemble(document, model, labels, material, label);
+  // The numbers of the rotors are cut into the metal; the site draws the cut (site/js/surface.js).
+  const engraving = label.clone().setName('Enigma_Engraving');
+  await assemble(document, model, labels, material, label, engraving);
   fitTiles(document);
   await Promise.all(encoding);
   await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: settings.fine ? 16 : 14, quantizeNormal: settings.fine ? 12 : 10, quantizeTexcoord: settings.fine ? 16 : 14, quantizeColor: 12, quantizationVolume: 'mesh' }));
   await save(document, `enigma-${name}.glb`);
 }
 
-// Letters as distances: 0.5 on the edge, more inside. SPREAD is the distance, in final pixels, that fills the range.
+// Letters as distances: 0.5 on the edge, more inside. SPREAD is the distance, in pixels, that fills the range.
 function letterSheet({ alpha, size }, target) {
-  const SPREAD = 3, k = size / target, inside = distances(alpha, size, (v) => v < 128), outside = distances(alpha, size, (v) => v >= 128);
+  const k = size / target, inside = distances(alpha, size, (v) => v < 128), outside = distances(alpha, size, (v) => v >= 128);
   const data = Buffer.alloc(target * target * 3);
   for (let y = 0; y < target; y++) for (let x = 0; x < target; x++) {
     let sum = 0;
@@ -131,7 +137,7 @@ function tinted(piece) {
 }
 
 // Nodes that move keep the name, place and turn they have in the source. The meshes hang below them.
-async function assemble(document, { source, pieces }, labels, material, label) {
+async function assemble(document, { source, pieces }, labels, material, label, engraving) {
   const buffer = document.createBuffer();
   const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const enigma = document.createNode('Enigma').setTranslation(source.rootTranslation);
@@ -157,7 +163,7 @@ async function assemble(document, { source, pieces }, labels, material, label) {
   const meshOf = async (name, entries, plug) => {
     const mesh = document.createMesh(name);
     for (const [surface, same] of [...Map.groupBy(entries, (e) => e.surface)].sort(([a], [b]) => rank(a) - rank(b))) {
-      mesh.addPrimitive(primitive(same.map((e) => e.shape), surface === 'label' ? label : await material(surface, plug && surface !== 'cable'), CLEAR.includes(surface)));
+      mesh.addPrimitive(primitive(same.map((e) => e.shape), surface === 'label' ? (name === 'Rotor_Numbers' ? engraving : label) : await material(surface, plug && surface !== 'cable'), CLEAR.includes(surface)));
     }
     return mesh;
   };
@@ -207,7 +213,7 @@ function fitTiles(document) {
   for (const material of root.listMaterials()) {
     const infos = [material.getBaseColorTextureInfo(), material.getMetallicRoughnessTextureInfo(), material.getNormalTextureInfo()].filter(Boolean);
     const places = root.listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => p.getMaterial() === material).map((p) => p.getAttribute('TEXCOORD_0')).filter(Boolean);
-    if (!infos.length || !places.length || material.getName() === 'Enigma_Label') continue;
+    if (!infos.length || !places.length || /Label|Engraving/.test(material.getName())) continue;
     let widest = 1;
     const e = [];
     const corners = places.map((a) => [a.getMin([]).map(Math.floor), a.getMax([])]);
@@ -254,7 +260,7 @@ async function buildCase() {
   const buffer = document.createBuffer();
   const accessor = (type, array) => document.createAccessor().setType(type).setArray(array).setBuffer(buffer);
   const placeOf = (group) => { const at = source.groups[group]; return at ? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...at.translation.map((v) => v * mm), 1] : turn('x', 0); };
-  const wood = [], fittings = [];
+  const wood = [], ends = [], fittings = [];
   for (const piece of pieces) if (/^Case_/.test(piece.name) || (piece.name.startsWith('screw') && piece.places.some((p) => /^Case_/.test(p.group)))) {
     if (CLEAR.includes(piece.surface)) continue;
     for (const { group, matrix } of piece.places) {
@@ -263,6 +269,7 @@ async function buildCase() {
       const kept = outside(shape);
       if (!kept.index.length) continue;
       if (piece.surface === 'wood') wood.push(kept);
+      else if (piece.surface === 'end') ends.push(kept);
       else fittings.push(tinted({ ...piece, surface: 'metal', tint: caseTint(piece), shape: kept }));
     }
   }
@@ -279,7 +286,9 @@ async function buildCase() {
   };
   put(wood, document.createMaterial('Case_Wood').setRoughnessFactor(0.5).setMetallicFactor(0)
     .setBaseColorTexture(image('case_wood', picture)).setNormalTexture(image('case_grain', grain)).setNormalScale(1.5), true);
-  put(fittings, document.createMaterial('Case_Fittings').setRoughnessFactor(0.45).setMetallicFactor(1), false);
+  const cut = await sharp(`${TILES}endgrain_color.png`).resize(320, 320).webp({ quality: 45 }).toBuffer();
+  put(ends, document.createMaterial('Case_EndGrain').setRoughnessFactor(0.62).setMetallicFactor(0).setBaseColorTexture(image('case_end', cut)), true);
+  put(fittings, document.createMaterial('Case_Fittings').setRoughnessFactor(0.5).setMetallicFactor(0.92), false);
   document.createScene('Enigma').addChild(document.createNode('Enigma').setTranslation(source.rootTranslation).addChild(document.createNode('Case').setMesh(mesh)));
   fitTiles(document);
   await document.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizeColor: 8 }));
