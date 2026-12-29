@@ -82,6 +82,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   let tickTime = 0;
   let busyTime = -Infinity;
   let drifting = false;
+  let full = true; // whether the picture is drawn as for rest, sharp and with the best shapes
   const gaps = []; // ms between refreshes, the latest few
   let freeAspect = 1; // of the part of the stage the menu leaves free
   let flight = null;
@@ -265,8 +266,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   function chooseLevels() {
     camera.updateMatrixWorld();
     const { cover, shield } = machine.now;
-    const resting = renderer.getPixelRatio() === density && density > easing.density;
-    levels?.choose(camera, saving ? renderer.domElement.height : null, { miss: resting ? UNSEEN : easing.miss, shut: !cover && !shield });
+    levels?.choose(camera, saving ? renderer.domElement.height : null, { miss: full ? UNSEEN : easing.miss, shut: !cover && !shield });
   }
 
   function draw(time) {
@@ -297,15 +297,15 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     const busy = Boolean(moving || turned || flight || glide || spun || intro);
     if (busy || trail) busyTime = time; // a resting finger may move again at any moment
     drifting = !busy && !trail;
-    setDensity(saving && time - busyTime < (easing.still ? CALM_SLOW : CALM) ? Math.min(density, easing.density) : density);
+    full = !saving || time - busyTime >= (easing.still ? CALM_SLOW : CALM);
+    setDensity(full ? density : Math.min(density, easing.density));
     chooseLevels();
     if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
     renderer.domElement.style.visibility = '';
     placePoints();
     for (const listener of frameListeners) listener(time, busy);
-    const sharp = renderer.getPixelRatio() === density;
-    if (busy || rehearsal || dustTime || (!sharp && !trail)) invalidate();
+    if (busy || rehearsal || dustTime || (!full && !trail)) invalidate();
     else last = 0;
   }
 
@@ -700,6 +700,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     // Milliseconds the graphics card needs for one picture as in movement. Waits for it, so only for moments of rest.
     costOfFrame(pictures = 2) {
       const gl = renderer.getContext();
+      full = false;
       setDensity(Math.min(density, easing.density));
       chooseLevels();
       let start;
@@ -723,6 +724,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     },
     // One picture from a given place, for screenshots.
     still({ target, ...view }) {
+      full = true;
       setDensity(density);
       place({ ...view, target: new THREE.Vector3(...target) });
       controls.update();
@@ -731,6 +733,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       renderer.render(scene, camera);
     },
     stillRotors() {
+      full = true;
       setDensity(density);
       place(ROTOR_VIEW);
       controls.update();
