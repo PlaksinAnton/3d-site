@@ -64,7 +64,7 @@ On Antony's phone the private preview of the version above was ready after 11.2 
 | Model file in the private preview | 32.4 MB as text | 12.0 MB as text |
 | Triangles in the file | 511,000 | 176,000 |
 
-- **First file** (`tools/model/first.mjs`): the machine as the first view shows it. Shapes are the finest level (0.06 mm off at most), pictures come without their largest copies, and what the shut inner cover hides is left out. `seen.mjs` finds that out by looking at the machine from 300 places.
+- **First file** (`tools/model/first.mjs`): the machine as the first view shows it. Shapes are the finest level (0.06 mm off at most), pictures come without their largest copies, and what the shut inner cover hides is left out. `seen.mjs` finds that out by looking at the machine from 300 places, and from 60 more at the spare lamps in the lid.
 - **Full file**: starts downloading when the first stands on the table, is unpacked after the intro and takes the place of the first in the same position. Until then the button "Lift cover" is not there, and a very close view is less sharp.
 - **Preview**: claude.ai refuses `.glb`, so the models still travel there as text, a third larger and slow to turn back. Load times measured in the preview are therefore longer than on a real host.
 - **Slowest frames**: when the browser missed one refresh of a 120 Hz screen, the page waited for one more and the picture came after 25 ms, 40 fps. Missed refreshes are now counted, so it comes on time.
@@ -153,3 +153,15 @@ realme C85, build d67be15, density 1.5: one picture 70–74 ms; half the density
 - **Even pace** (`isQueueFull` in `viewer.js`): no more than one picture waits behind the one being drawn.
 - **Checked, nothing to gain**: only 17% of the solid pixels are painted over later.
 - `?max` keeps the original light. On the build machine 616 → 512 ms; the gain of 16-bit numbers shows only on a phone and is not measured yet. If three.js is updated, compare `lean.js` with its light again.
+
+### Third measurement and what nobody sees (29 December 2026)
+
+realme C85, build 7b46d59 (the short way above): one picture 45 ms instead of 70–74; half the density 33; no shadows 45; no lights behind 45; no lamp either 28; no reflections 33; no relief 40; machine without light 27. 36 fps, slowest 1% 20 fps (before: 26 and 10). The "rougher shapes" and "simpler textures" rows came out slower than the full picture (51 ms), so single rows are only good to several ms. The model was ready after 69 s, 66 of them download; neither the files nor the loading code had changed since the build before, the cause is not known.
+
+About 27 ms do not depend on the light, so the next step was the shapes:
+
+- **Lamps, key levers and contact strips under the shut inner cover are not drawn** (`COVERED` in `machine-state.js`). They come back as soon as the cover or its shield moves. Triangles in one picture on the build machine: home view 554k → 447k, all shadows included.
+- The spare lamps in the lid share their shape with the lamps under the cover, so `seen.mjs` now looks at them on purpose. Without that they lost their fronts.
+- Against the build before, 0.009% of the pixels at home view differ by more than 12 of 255, none at the other six views.
+- `levels.mjs` now removes the empty meshes that earlier runs left in the files.
+- The gain on the phone is not measured yet.

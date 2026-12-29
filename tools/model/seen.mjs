@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from '../serve.mjs';
 
 const VIEWS = 300;
+const LID_VIEWS = 60; // more of them, at the spare lamps in the lid
 
 export async function findSeen() {
   const { chromium } = createRequire(import.meta.url)('playwright');
@@ -16,7 +17,7 @@ export async function findSeen() {
     const tab = await browser.newPage({ viewport: { width: 200, height: 200 } });
     const address = `http://localhost:${server.address().port}/`;
     await tab.goto(`${address}#sources`); // a text page: the intro does not run
-    return await tab.evaluate(look, VIEWS);
+    return await tab.evaluate(look, [VIEWS, LID_VIEWS]);
   } finally {
     await browser.close();
     server.close();
@@ -24,7 +25,7 @@ export async function findSeen() {
 }
 
 // Runs in the page.
-async function look(VIEWS) {
+async function look([VIEWS, LID_VIEWS]) {
   const THREE = await import('three');
   const { loadMachine } = await import('./js/model-loader.js');
   const { MachineState } = await import('./js/machine-state.js');
@@ -75,13 +76,16 @@ async function look(VIEWS) {
     mesh.frustumCulled = false;
   });
 
+  let spares;
+  root.getObjectByName('Bulb_Case_Lid').traverse((mesh) => { if (mesh.isInstancedMesh) spares = mesh; });
+  const place = new THREE.Matrix4();
   const seen = new Uint8Array(next);
   const target = new THREE.WebGLRenderTarget(SIZE, SIZE);
   const pixels = new Uint8Array(SIZE * SIZE * 4);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 30);
   // Evenly spread numbers (Halton), so that every run gives the same file.
   const spread = (i, base) => { let sum = 0; for (let f = 1 / base; i > 0; i = Math.floor(i / base), f /= base) sum += f * (i % base); return sum; };
-  for (let i = 1; i <= VIEWS; i++) {
+  for (let i = 1; i <= VIEWS + LID_VIEWS; i++) {
     const [a, b, c, d, e] = [2, 3, 5, 7, 11].map((base) => spread(i, base));
     // Mostly open, sometimes half open or shut, the cables in and out, every rotor at another letter.
     Object.assign(machine.now, { cover: 0, lid: i % 4 ? 1 : e, flap: i % 5 ? 1 : e, cables: i % 3 ? 1 : 0 });
@@ -92,6 +96,13 @@ async function look(VIEWS) {
     const at = close ? new THREE.Vector3((a - 0.5) * 0.26, 0.11, (c - 0.6) * 0.24) : new THREE.Vector3(0, 0.1, 0);
     const distance = close ? 0.16 + 0.15 * d : 0.75;
     camera.position.setFromSphericalCoords(distance, Math.acos(1 - 0.98 * b), a * 7 * Math.PI * 2).add(at);
+    if (i > VIEWS) {
+      machine.now.lid = 1;
+      machine.apply();
+      spares.getMatrixAt(i % spares.count, place);
+      spares.localToWorld(at.setFromMatrixPosition(place));
+      camera.position.setFromSphericalCoords(0.3 + 0.5 * d, Math.acos(1 - 0.98 * b), (c - 0.5) * Math.PI).add(at); // from the front
+    }
     camera.lookAt(at);
     renderer.setRenderTarget(target);
     renderer.setClearColor(0, 0);

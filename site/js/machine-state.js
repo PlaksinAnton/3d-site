@@ -19,11 +19,15 @@ const PAWLED = { pull: 40 ** 2, drag: 40 * 2 }; // a pawl hits its stop at the e
 // Heavy things start and stop gently.
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
-// Shapes that nobody can see while the inner cover and its shield are shut, marked by tools/model/first.mjs.
+// What nobody can see while the inner cover and its shield are shut: shapes marked by tools/model/first.mjs,
+// and the rows under the lamp and key plates. The same lamps stand in the lid as spares, so their shape has no mark.
+const COVERED = ['Bulb_All', 'KeyPress_All', 'KeyStrip_All'];
 function findCovered(root) {
-  const meshes = [];
-  root.traverse((mesh) => { if (mesh.geometry?.userData.covered) meshes.push(mesh); });
-  return meshes;
+  const meshes = new Set();
+  const add = (mesh) => { if (mesh.isMesh) meshes.add(mesh); };
+  root.traverse((mesh) => { if (mesh.geometry?.userData.covered) add(mesh); });
+  for (const name of COVERED) root.getObjectByName(name)?.traverse(add);
+  return [...meshes];
 }
 
 export class MachineState {

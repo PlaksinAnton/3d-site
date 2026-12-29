@@ -34,6 +34,8 @@ function addLevels(document) {
     }
     old.dispose();
   }
+  const isUsed = (mesh) => mesh.listParents().some((parent) => parent.propertyType === 'Node');
+  for (const mesh of root.listMeshes()) if (!isUsed(mesh)) mesh.dispose(); // left behind by earlier runs
   const meshes = root.listMeshes();
   const [buffer] = root.listBuffers();
   const levels = document.createScene('Levels');
@@ -64,6 +66,7 @@ function addLevels(document) {
       const count = last.reduce((sum, indices) => sum + indices.getCount() / 3, 0);
       after[step] += copies * count;
       if (level.listPrimitives().length) levels.addChild(document.createNode(level.getName()).setMesh(level));
+      else level.dispose();
     });
   }
   root.setDefaultScene(root.listScenes().find((scene) => scene !== levels));
