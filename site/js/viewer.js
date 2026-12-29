@@ -23,18 +23,18 @@ const DRIFT = 30; // while only the dust moves
 const MOVING_DENSITY = 2;
 const CALM = 120; // ms without movement before the full density comes back
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
-const ROTOR_VIEW = { target: new THREE.Vector3(-0.015, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
+const ROTOR_VIEW = { target: new THREE.Vector3(-0.022, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
 // Points on the model: node they follow, place on that node, and what a tap does.
 const POINTS = [
   { id: 'lid', on: 'Case_Lid', at: [0.06, 0, 0.341], atClosed: [0, 0.047, 0.17], open: 'Open lid', close: 'Close lid' },
   { id: 'flap', on: 'Case_Flap', at: [-0.08, 0.057, 0.01], open: 'Open front', close: 'Close front' },
   { id: 'cover', on: 'Cover', at: [0.088, 0.004, 0.045], open: 'Lift cover', close: 'Lower cover', when: (now, complete) => complete && now.lid > 0.6 },
-  { id: 'rotors', on: 'Enigma', at: [-0.014, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
+  { id: 'rotors', on: 'Enigma', at: [-0.0224, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
 const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover', Rotor_Shield: 'shield' };
 
-export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }) {
+export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, onLamp = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 3));
   renderer.shadowMap.enabled = true;
@@ -50,6 +50,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 30);
   const room = createRoom(scene, renderer);
   const machine = new MachineState();
+  machine.onLamp = onLamp;
   let model = null;
   let standIn = createStandIn();
   scene.add(standIn);
@@ -366,22 +367,57 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
   function partUnder(x, y) {
     if (!hits) return null;
     const box = stage.getBoundingClientRect();
-    const name = hits.at(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, -((y - box.top) / box.height) * 2 + 1), camera);
-    return name === 'Enigma' ? null : name;
+    const found = hits.at(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, -((y - box.top) / box.height) * 2 + 1), camera);
+    return found?.part === 'Enigma' ? null : found;
   }
 
-  watchTaps(stage, ({ x, y, target }) => {
+  const keyUnder = ({ x, y, target }) => (target === renderer.domElement && !intro && partUnder(x, y)?.letter) || null;
+  function press(letter, held) {
+    machine.press(letter, held);
+    invalidate();
+  }
+  function release(letter) {
+    machine.release(letter);
+    invalidate();
+  }
+
+  function onTap({ x, y, target }) {
     if (intro) return;
     const button = target.closest?.('.point');
     if (button) return activate(button.dataset.point);
     if (target !== renderer.domElement) return;
-    const name = partUnder(x, y);
+    const { part: name, letter } = partUnder(x, y) ?? {};
     if (!name) return;
-    if (name in machine.rotors) {
+    if (letter) press(letter);
+    else if (name in machine.rotors) {
       machine.stepRotor(name);
       invalidate();
     } else setPart(TAP_PARTS[name], !machine.isOpen(TAP_PARTS[name]));
+  }
+
+  watchTaps(stage, {
+    onTap,
+    // A finger resting on a key holds it down, and the lamp stays on.
+    onHold(at) {
+      const letter = keyUnder(at);
+      if (letter) press(letter, true);
+      return Boolean(letter);
+    },
+    onRelease: () => release(),
   });
+
+  // Typing on a real keyboard. With letters that are not Latin the place of the key counts.
+  const letterOf = ({ key, code }) => (/^[a-z]$/i.test(key) ? key : /^Key([A-Z])$/.exec(code)?.[1])?.toUpperCase();
+  window.addEventListener('keydown', (event) => {
+    if (!active || intro || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    const letter = letterOf(event);
+    if (letter) press(letter, true);
+  });
+  window.addEventListener('keyup', (event) => {
+    const letter = letterOf(event);
+    if (letter) release(letter);
+  });
+  window.addEventListener('blur', () => release());
 
   stage.addEventListener('pointermove', (event) => {
     if (intro || event.pointerType !== 'mouse' || event.buttons || event.target !== renderer.domElement) return;
@@ -671,6 +707,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {} }
       changed();
     },
     machine,
+    press,
     turn,
     frameListeners,
     // Read-only helpers for browser tests.

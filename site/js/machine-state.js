@@ -1,6 +1,8 @@
 // Opening and closing of the case. Knows node names only, so it works the same
 // for any version of the model.
 import { createCables } from './cables.js';
+import { createCipher } from './cipher.js';
+import { Keyboard, createKeys, createPawls, strokeAt } from './keyboard.js';
 import { createDetent, createStay } from './linkages.js';
 
 const DEG = Math.PI / 180;
@@ -8,7 +10,12 @@ const SPEED = { lid: 0.68, flap: 0.85, cover: 0.9, shield: 1.2, cables: 0.85 }; 
 const ROTORS = ['Rotor_Left', 'Rotor_Middle', 'Rotor_Right'];
 const ROTOR_STEP = (Math.PI * 2) / 26;
 const STEP_SECONDS = 0.2; // how long a finger pushes the wheel to the next letter
+// The machine on the table: rotors from left to right, number in the window at angle 0, cables as they are plugged.
+const SETTING = { wheels: ['I', 'II', 'III'], reflector: 'B' };
+const WINDOW = { Rotor_Left: 4, Rotor_Middle: 13, Rotor_Right: 21 };
+const PLUGS = ['AM', 'FT', 'WX', 'GO', 'KL', 'BS'];
 const WHEEL = { pull: 27 ** 2, drag: 27 * 1.05 }; // the wheel hangs on that finger like on a spring
+const PAWLED = { pull: 40 ** 2, drag: 40 * 2 }; // a pawl hits its stop at the end, so the wheel cannot run past the letter
 // Heavy things start and stop gently.
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
@@ -24,9 +31,41 @@ export class MachineState {
     // 0 is closed, 1 is open. For cables, 1 is plugged in.
     this.goal = { lid: 1, flap: 1, cover: 0, shield: 0 };
     this.now = { lid: 1, flap: 1, cover: 0, shield: 0, cables: 1 };
-    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, speed: 0, push: 0, goal: 0 }]));
+    this.rotors = Object.fromEntries(ROTORS.map((name) => [name, { angle: 0, speed: 0, push: 0, goal: 0, hang: WHEEL }]));
     this.nodes = null;
+    this.teeth = [false, false, true]; // which pawls the last key press found a tooth for
+    this.turning = [];
+    this.onLamp = null; // called with the pressed letter and the one that lights
+    const cipher = createCipher(SETTING);
+    const positions = () => ROTORS.map((name) => WINDOW[name] + Math.round(this.rotors[name].goal / ROTOR_STEP));
+    this.keyboard = new Keyboard({
+      onStart: () => {
+        this.teeth = cipher.teeth(positions());
+        this.turning = cipher.steps(positions()).flatMap((on, i) => (on ? [this.rotors[ROTORS[i]]] : []));
+      },
+      // The pawl leads the wheel half way; from there the roller pulls it into the next notch.
+      onPush: (depth) => {
+        const turn = strokeAt(depth).rotor;
+        const over = turn >= ROTOR_STEP;
+        for (const rotor of this.turning) {
+          if (over) rotor.goal += ROTOR_STEP;
+          rotor.hang = PAWLED;
+          rotor.push = rotor.goal + (over ? 0 : turn);
+        }
+        return over;
+      },
+      isThere: () => this.turning.every((rotor) => Math.abs(rotor.goal - rotor.angle) < ROTOR_STEP * 0.05),
+      encrypt: (letter) => cipher.lamp(letter, positions(), this.goal.flap ? PLUGS : []), // with the front shut no cable is there
+      onLamp: (...letters) => this.onLamp?.(...letters),
+    });
   }
+
+  // Keys can be reached only with the lid up.
+  press(letter, held) {
+    if (this.now.lid === 1 && this.goal.lid) this.keyboard.press(letter, held);
+  }
+
+  release(letter) { this.keyboard.release(letter); }
 
   // The state exists before the model does; it is applied as soon as the model arrives.
   bind(root) { this.take(this.prepare(root)); }
@@ -51,6 +90,8 @@ export class MachineState {
       stays: ['L', 'R'].map((side) => createStay(root, side)),
       shield: root.getObjectByName('Rotor_Shield'), // a small door on the cover, over the wheels
       covered: findCovered(root),
+      setKeys: createKeys(root),
+      setPawls: createPawls(root),
     };
   }
 
@@ -59,7 +100,11 @@ export class MachineState {
   set(part, open) {
     this.goal[part] = open ? 1 : 0;
     if (part === 'cover' && open) this.goal.lid = 1; // the cover sits under the lid
-    if (part === 'lid' && !open) this.goal.cover = 0;
+    if (part === 'lid' && !open) {
+      this.goal.cover = 0;
+      this.keyboard.stop();
+      for (const rotor of this.turning) rotor.push = Math.min(rotor.push, rotor.goal); // a wheel half way falls back
+    }
     if (part === 'shield' && open) Object.assign(this.goal, { lid: 1, cover: 0 });
     if (part === 'cover' || (part === 'lid' && !open)) this.goal.shield = 0; // it folds flat first
   }
@@ -81,7 +126,7 @@ export class MachineState {
   // detent lever pulls it back into the notch.
   turnRotor(rotor, dt) {
     const rest = rotor.goal - rotor.angle;
-    if (Math.abs(rest) < 2e-4 && Math.abs(rotor.speed) < 0.01) {
+    if (rotor.push <= rotor.goal && Math.abs(rest) < 2e-4 && Math.abs(rotor.speed) < 0.01) {
       const settled = rest === 0;
       Object.assign(rotor, { angle: rotor.goal, push: rotor.goal, speed: 0 });
       return !settled;
@@ -89,15 +134,19 @@ export class MachineState {
     const steps = Math.ceil(dt * 240);
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
-      const left = rotor.goal - rotor.push;
+      const left = Math.max(0, rotor.goal - rotor.push); // a pawl may be ahead
       rotor.push += Math.min(left, Math.max(ROTOR_STEP, left) / STEP_SECONDS * h); // several taps: faster
-      rotor.speed += ((rotor.push - rotor.angle) * WHEEL.pull - rotor.speed * WHEEL.drag) * h;
+      rotor.speed += ((rotor.push - rotor.angle) * rotor.hang.pull - rotor.speed * rotor.hang.drag) * h;
       rotor.angle += rotor.speed * h;
     }
     return true;
   }
 
-  stepRotor(name) { this.rotors[name].goal += ROTOR_STEP; }
+  // By hand.
+  stepRotor(name) {
+    this.rotors[name].goal += ROTOR_STEP;
+    this.rotors[name].hang = WHEEL;
+  }
 
   // Moves everything towards its goal. Returns true while something still moves.
   // `moved` tells whether this very step changed anything, the last one included.
@@ -118,9 +167,12 @@ export class MachineState {
     if (goal.flap ? !lidFirst : now.cables === 0) move('flap', goal.flap);
     if (!goal.flap || now.flap === 1) move('cables', goal.flap);
 
-    let turning = false;
+    let turning = this.keyboard.update(dt);
+    if (this.keyboard.moved) this.moved = true;
     for (const rotor of Object.values(this.rotors)) {
-      if (this.turnRotor(rotor, dt)) turning = this.moved = true;
+      if (!this.turnRotor(rotor, dt)) continue;
+      turning = true;
+      if (now.cover || now.shield) this.moved = true; // shut in, a wheel changes no shadow that can be seen
     }
     this.apply();
     return turning || ['lid', 'flap', 'cover', 'shield'].some((part) => now[part] !== goal[part]) || now.cables !== goal.flap;
@@ -141,5 +193,7 @@ export class MachineState {
       nodes.detents[name](angle);
     }
     nodes.setCablesGone(1 - now.cables);
+    nodes.setKeys(this.keyboard, now.cover);
+    nodes.setPawls(this.keyboard, this.teeth);
   }
 }
