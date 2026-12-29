@@ -4,6 +4,11 @@ import { circle, lathe, merge, move, placed, plate, times, tube, turn } from './
 const { PI, cos, sin, round, hypot } = Math;
 // The rotors stand 28 mm apart, almost touching, as measured on photographs. x of their middles; on each of them
 // x of the ring of numbers and of the thumbwheel. The source has them 38 mm apart, with the ring on the right.
+// The rows of the keys and of the lamps, from the rotors to the front. On photographs each row stands a third of a step
+// further left than the row behind it: only the plugboard has its rows straight below each other.
+export const ROW_X = [4, 0, -4], KEY_Z = [66, 88.5, 111], LAMP_Z = [-10.5, 12, 34.5];
+export const SWITCH_AT = 2.45; // the switch stands at hell, bright: the lamps light up
+export const TEST_X = 100.5; // the places for testing a cable and a lamp, beside the middle row
 export const ROTOR_X = { Left: -50.4, Middle: -22.4, Right: 5.6 }, NUMBERS_AT = -6.75, WHEEL_AT = 8.4;
 export const SIDES = [-102.5, 39.5]; // the inner faces of the two walls that hold them
 
