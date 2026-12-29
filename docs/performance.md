@@ -137,7 +137,19 @@ Frame rate has to be measured on a real device: open the page, menu, "Measure pe
 
 realme C85, build 2d68ea8: 25 fps, slowest 1% 10 fps, canvas 540 × 844. One picture at density 2, with waiting for the graphics card: 117 ms; at half the density 75; rougher shapes 114; no table 107; table without light 100; machine without light 62. The rows were measured one after the other while the phone may still have been speeding up, so the last ones may flatter. In movement density is 1.5 and the phone prepares the next picture while the card still draws, hence 40 ms per picture and not 117.
 
-- **No double work** (`lean.js`, `surface.js`): roughness, metal and wear were read two or three times per pixel, five shadow samples each turned by their own sine and cosine, lights behind a surface were calculated in full. On the build machine 606 → 541 ms, same picture (0.001–0.009% of the pixels differ by more than 12 of 255).
+- **No double work** (first `lean.js`, `surface.js`): roughness, metal and wear were read two or three times per pixel, five shadow samples each turned by their own sine and cosine, lights behind a surface were calculated in full. On the build machine 606 → 541 ms, same picture (0.001–0.009% of the pixels differ by more than 12 of 255).
 - **Tried and dropped: the two lights behind painted into the reflections.** 540 → 529 ms, but 4.5% of the pixels at home view differ visibly.
 - **Highlights cannot be painted into the textures**: they move with the camera.
 - "Measure performance" now warms the phone up first, leaves out one kind of work at a time (shadows, lights, reflections, relief, slanted textures) and repeats the first row at the end as a check.
+
+### Second measurement and the short way (29 December 2026)
+
+realme C85, build d67be15, density 1.5: one picture 70–74 ms; half the density 43; rougher shapes 77; no shadows 62; no lights behind 66; no lamp either 30; no reflections 53; no relief 58; simpler textures 64; machine without light 32. 26 fps, slowest 1% 10. So the pictures came in bursts, 26 a second on paper while the card needed 70 ms for each.
+
+- **Light written anew** (`lean.js`): the formulas of three.js 0.187 for exactly this scene, with everything shared by the three lights calculated once, in 16-bit numbers wherever they suffice. Against the old picture 0.01% of the pixels at home view, 0.14% close to the keys differ by more than 12 of 255. Real 16-bit rounding, imitated on the build machine, changes no pixel by more than 3.
+- **Shadows**: three of the five samples first; the other two only at the edge of a shadow.
+- **Soft light of the room**: nine numbers found once at the start instead of a texture look-up per pixel.
+- **Slanted textures**: anisotropy 4 instead of 8 on the machine, 0.001% of the pixels differ by more than 12.
+- **Even pace** (`isQueueFull` in `viewer.js`): no more than one picture waits behind the one being drawn.
+- **Checked, nothing to gain**: only 17% of the solid pixels are painted over later.
+- `?max` keeps the original light. On the build machine 616 → 512 ms; the gain of 16-bit numbers shows only on a phone and is not measured yet. If three.js is updated, compare `lean.js` with its light again.

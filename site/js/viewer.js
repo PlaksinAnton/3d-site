@@ -5,7 +5,7 @@ import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
 import { tuneMaterials } from './materials.js';
-import { takeOutDoubleWork } from './lean.js';
+import { shortenLight, shortenRoomLight } from './lean.js';
 import { createRoom } from './room.js';
 import { createStandIn } from './stand-in.js';
 import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introDrift, introLevels } from './intro.js';
@@ -39,7 +39,8 @@ const POINTS = [
 ];
 const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover', Rotor_Shield: 'shield' };
 
-takeOutDoubleWork();
+const SHORT = !new URLSearchParams(location.search).has('max');
+if (SHORT) shortenLight();
 
 export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, onLamp = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -56,6 +57,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 30);
   const room = createRoom(scene, renderer);
+  if (SHORT) shortenRoomLight(renderer, scene.environment);
   const machine = new MachineState();
   machine.onLamp = onLamp;
   let model = null;
@@ -83,6 +85,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   let density = renderer.getPixelRatio();
   let ticks = 0; // refreshes of the screen since the last picture
   let tickTime = 0;
+  const queue = []; // of the graphics card: pictures it may not have finished
+  let queueTime = 0;
   let busyTime = -Infinity;
   let drifting = false;
   let full = true; // whether the picture is drawn as for rest, sharp and with the best shapes
@@ -261,6 +265,16 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     return ticks >= (drifting ? Math.round(refresh / DRIFT) : Math.floor(refresh / SMOOTH + 0.1));
   }
 
+  // A slow graphics card takes in several pictures ahead and then holds everything up for as long as they
+  // take together: a burst, then a stop. With only one waiting behind the one being drawn the pace is even.
+  function isQueueFull() {
+    const gl = renderer.getContext();
+    while (queue.length && (gl.getSyncParameter(queue[0], gl.SYNC_STATUS) === gl.SIGNALED || queue.length > 4)) gl.deleteSync(queue.shift());
+    const full = queue.length > 1 && performance.now() - queueTime < 500; // never wait forever
+    if (!full && queue.length > 1) queue.splice(0).forEach((fence) => gl.deleteSync(fence));
+    return full;
+  }
+
   // Resizing empties the canvas, so this is only for the moment right before drawing.
   function setDensity(wanted) {
     if (renderer.getPixelRatio() !== wanted) renderer.setPixelRatio(wanted);
@@ -274,7 +288,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
 
   function draw(time) {
     frame = 0;
-    if (!isDue(time)) return invalidate();
+    if (!isDue(time) || (saving && isQueueFull())) return invalidate();
     ticks = 0;
     const dt = last ? Math.min((time - last) / 1000, 0.05) : 1 / 60;
     last = time;
@@ -306,6 +320,13 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
     renderer.domElement.style.visibility = '';
+    if (saving) {
+      const gl = renderer.getContext();
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (fence) queue.push(fence); // none after the context is lost
+      gl.flush();
+      queueTime = performance.now();
+    }
     placePoints();
     for (const listener of frameListeners) listener(time, busy);
     if (busy || rehearsal || dustTime || (!full && !trail)) invalidate();
@@ -499,6 +520,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   // Phones may take the graphics context away from a hidden tab. three.js uploads
   // the model again by itself; what was rendered once has to be rendered again.
   renderer.domElement.addEventListener('webglcontextrestored', () => {
+    queue.length = 0;
     room.restore();
     renderer.shadowMap.needsUpdate = true;
     invalidate();
