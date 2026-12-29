@@ -169,10 +169,9 @@ About 27 ms do not depend on the light, so the next step was the shapes:
 
 realme C85, build 9e4f15c: 38 fps, slowest 1% 17 fps, one picture 44.7 ms at the start and 38.8 at the end; half the density 28.8; rougher shapes 44.0; no shadows 37.8; no lights behind 40.3; no lamp either 27.3; no reflections 35.7; no relief 38.8; simpler textures 44.7; machine without light 25.4. Ready after 8.7 s (downloaded by 5.7), full detail after 16.2 s: the minute-long download did not come back.
 
-- Against 7b46d59 (36 fps, 20, 45 ms) this is within the scatter: the same picture differs by 6 ms inside one run. Leaving out the hidden lamps did not help measurably here, and rougher shapes would not either.
+- Against 7b46d59 (36 fps, 20, 45 ms) this is within the scatter: the same picture differs by 6 ms inside one run. Leaving out the hidden lamps did not help measurably here.
 - "Slowest 1%" is the mean of one or two pictures out of about 160, so 17 and 20 say the same.
-- A quarter of the pixels takes 28.8 ms, so roughly 24 ms do not depend on the number of pixels (calculated). Shapes are not the reason; what is has not been found.
-- No single kind of work is left whose removal would bring much without being seen. More speed on this phone would cost sharpness, reflections or the lamp's light.
+- A quarter of the pixels takes 28.8 ms, so roughly 24 ms do not depend on the number of pixels (calculated). **Correction, same evening:** the row "rougher shapes" said nothing. On a slow device the usual picture already used the lightest shapes, so both rows drew the same 172,463 triangles. The shapes may well be those 24 ms; the row "shapes only, no pixels" below will tell.
 
 realme C85 on the same canvas, 540 × 844, over the day (the 117 ms were taken at density 2, the others at 1.5):
 
@@ -195,3 +194,19 @@ Counted on the build machine with `npm run measure`, same build, phone and compu
 | Whole download | 13.8 MB | 32.0 MB |
 
 The whole download grew because the model was made anew in far more detail; the larger part arrives after the case is open.
+
+## The same picture in movement and at rest (29 December 2026, night)
+
+Antony saw the drop in quality in movement on good and on slow phones and asked to try without it. Movement now has the density and the shapes of rest on every device (`SAME_IN_MOVEMENT` in `quality.js`, `SHARP` in `viewer.js`). `?eased` in the address brings the former savings back for comparison. On a screen of density 3 a picture in movement now has 2.25 times the pixels, on the realme (density 2) 1.8 times. What that costs on a phone is not measured yet.
+
+iPhone 15 Pro Max, build 9e4f15c, with density 2 in movement: 59 fps, slowest 1% 34, one picture 3.4 ms once the graphics card was at full pace.
+
+Checked for the question whether hidden triangles are drawn, computer drawing at 720 × 1120:
+
+- **Backs**: no material of the model is two-sided, so triangles facing away are dropped before any pixel is painted.
+- **Behind other parts**: with the inner cover shut 1.17 solid pixels were painted for each one seen at home view; with it open 1.24, and 2.19 close to the rotors.
+- **Order** (`orderParts` in `levels.js`): own orders for the cover shut and open. Counted part by part from 14 sides, open: 1.44 → about 1.23, shut: 1.13 → 1.03.
+- **Light only where it is seen** (`nearest.js`): first only the distance of every surface is drawn, then light is worked out for the nearest one. The machine is drawn twice, so it can also be slower. Each device draws the open machine both ways while the case is still shut in the dark, about a dozen pictures, and keeps the new way if it saves at least 5%. On the build machine: home view no difference, close to the rotors 630 instead of 700 ms. At most 0.004% of the pixels differ by more than 12 of 255.
+- **Distance of each copy** (`createLevels`): the shape of keys and lamps was chosen by a ball around all 26, which nearly always touches the camera close up. Now each copy counts. Close to the rotors 1,188,000 → 626,000 triangles, 850 → 700 ms on the build machine. There 1% of the pixels differ by more than 12, thin edges of keys and lamps; side by side it looks the same. Other views do not change.
+
+"Measure performance" now shows the way of drawing not chosen, shapes without pixels, the former savings in movement, and the inner cover open: turning at home view, and one picture close to the rotors. It takes about half a minute on a fast phone.

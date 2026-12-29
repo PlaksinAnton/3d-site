@@ -3,11 +3,15 @@
 // For checks: ?tier=mobile, ?density=1. ?max draws every frame with the full shapes in full density, to compare looks.
 const asked = new URLSearchParams(location.search);
 
-// Antony, 28 December 2026: phones get the same files and the same look as computers. Work is saved where
-// it cannot be seen (viewer.js, levels.js), and in movement on devices that are too slow (below).
+// Antony, 28 December 2026: phones get the same files and the same look as computers. Work is saved
+// only where it cannot be seen (viewer.js, levels.js, nearest.js).
 // Set this to false to give phones lighter files.
 export const FULL_QUALITY = !asked.has('tier');
 export const fullQuality = () => ({ tier: 'desktop', pixelRatio: Math.min(Number(asked.get('density')) || window.devicePixelRatio || 1, 3), shadows: 'high', effects: true, saving: !asked.has('max') });
+
+// Antony, 29 December 2026: the picture must not change between rest and movement, on any phone. ?eased brings
+// back what was there before, less density and lighter shapes in movement, to feel the difference on a device.
+export const SAME_IN_MOVEMENT = !asked.has('eased');
 
 export function pickQuality() {
   // A finger as the main pointer means a phone or a tablet, whatever the browser calls itself.
@@ -28,9 +32,9 @@ const WINDOW = 1000; // ms of movement judged at a time
 const PAUSE = 1000; // ms; a longer gap is a pause in drawing, not a slow frame
 const USEFUL = 1.1; // a full set of cuts must bring at least this much speed
 
-const EASING = { density: 2, miss: 0.4 }; // the start on every device, as in viewer.js
+export const EASING = { density: 2, miss: 0.4 }; // the start on every device
 
-// Only movement gets cheaper: how many pixels its shapes may be off (levels.js), no dust drifting
+// Only with ?eased. Only movement gets cheaper: how many pixels its shapes may be off (levels.js), no dust drifting
 // afterwards, and a little density. At rest the picture stays as sharp as ever. Density stops at 1.5:
 // below that the movement was a blur (Antony, 29 December 2026). Shadows are not cut, because turning
 // the camera does not draw them anew.
@@ -43,6 +47,9 @@ export function qualitySteps() {
 
 // Steps for a device that needs this many ms to draw one picture, tried out before anybody turns the machine.
 const stepsFor = (cost) => (cost > 1000 / VERY_SLOW ? 2 : cost > 1000 / SLOW ? 1 : 0);
+
+// The savings such a device used to get, for the performance test.
+export const formerEasing = (cost) => qualitySteps()[stepsFor(cost) - 1]?.easing ?? EASING;
 
 export function watchQuality(viewer) {
   const steps = qualitySteps();

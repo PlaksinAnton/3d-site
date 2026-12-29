@@ -1,42 +1,49 @@
 // Local performance test for comparing the site before and after optimisation.
 // before/ has its own, older copy. Nothing is sent anywhere.
 import { MeshBasicMaterial } from 'three';
+import { formerEasing } from './quality.js';
 
 const SECONDS = 6; // of turning, in short swipes as with a finger
 
-// `watch` is the one from quality.js. It may first find the quality that suits the device.
+// `watch` is the one from quality.js, if there is one. It may first find the quality that suits the device.
 export async function measure(viewer, watch) {
-  if (watch) {
-    watch.pause(false);
-    await viewer.spinOnce(SECONDS, { swipes: true });
-    watch.pause(true);
-  }
-  const gaps = []; // between the pictures of one swipe
-  let last = 0; // 0 at rest
-  const collect = (time, busy) => {
-    if (busy && last) gaps.push(time - last);
-    last = busy ? time : 0;
-  };
+  watch?.pause(false);
+  await viewer.spinOnce(SECONDS / 2, { swipes: true }); // the graphics card needs a while to reach its full pace
+  watch?.pause(true);
   const timer = timeGraphics(viewer.renderer);
-  viewer.frameListeners.add(collect);
-  await viewer.spinOnce(SECONDS, { swipes: true });
-  viewer.frameListeners.delete(collect);
-  const graphics = await timer.stop();
-
-  gaps.sort((a, b) => b - a);
-  const slowest = gaps.slice(0, Math.max(1, Math.round(gaps.length / 100)));
-  const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  const { mean, rate, slowest } = await turn(viewer, SECONDS);
+  const graphics = await timer.stop(viewer.nearestFirst() ? 2 : 1); // drawings for one picture
   const { calls, triangles, textureBytes, fileBytes, readyAfter } = counters(viewer);
   const { width, height } = viewer.renderer.domElement;
-  const limits = await findLimit(viewer, Math.min(20, Math.max(3, Math.round(300 / mean(gaps)))));
+
+  const pictures = Math.min(20, Math.max(3, Math.round(300 / mean)));
+  const limits = await findLimit(viewer, pictures);
+
+  // The same turn with less density and lighter shapes, as it was before 29 December 2026.
+  const usual = viewer.easing();
+  viewer.setQuality({ easing: formerEasing(viewer.costOfFrame(pictures)) });
+  const former = [(await turn(viewer, SECONDS / 2)).rate, viewer.costOfFrame(pictures)];
+  viewer.setQuality({ easing: usual });
+
+  const open = await turn(viewer, SECONDS / 2, true);
+  viewer.stillRotors();
+  const close = await findLimit(viewer, pictures, true);
+  viewer.lowerCover();
+
   const megabytes = (bytes) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 0)} MB`;
+  const fps = (value) => `${Math.round(value)} fps`;
   return [
-    ['Average frame rate', `${Math.round(1000 / mean(gaps))} fps`],
-    ['Slowest 1% of frames', `${Math.round(1000 / mean(slowest))} fps`],
-    ...(watch ? [['Savings in movement', watch.level() ? `${watch.level()} of ${watch.steps}` : 'none needed']] : []),
+    ['Average frame rate', fps(rate)],
+    ['Slowest 1% of frames', fps(slowest)],
     ...limits,
+    ['Less sharp in movement, as before', fps(former[0])],
+    ['· one picture', `${former[1].toFixed(1)} ms`],
+    ['Light only where it is seen', viewer.nearestFirst() ? 'yes, faster here' : 'no, slower here'],
+    ['Inner cover open', fps(open.rate)],
+    ['· slowest 1% of frames', fps(open.slowest)],
+    ...close,
     // The work, and with it the heat, is roughly the time per frame times the frame rate.
-    ...(graphics ? [['Graphics card busy', `${Math.round(graphics * (1000 / mean(gaps)) / 10)}%`]] : []),
+    ...(graphics ? [['Graphics card busy', `${Math.round((graphics * rate) / 10)}%`]] : []),
     ['Draw calls', calls.toLocaleString('en')],
     ['Triangles', triangles.toLocaleString('en')],
     ['Texture memory', megabytes(textureBytes)],
@@ -50,9 +57,27 @@ export async function measure(viewer, watch) {
   ];
 }
 
+// Turns the machine and times the pictures within the swipes.
+async function turn(viewer, seconds, cover = false) {
+  const gaps = [];
+  let last = 0; // 0 at rest
+  const collect = (time, busy) => {
+    if (busy && last) gaps.push(time - last);
+    last = busy ? time : 0;
+  };
+  viewer.frameListeners.add(collect);
+  await viewer.spinOnce(seconds, { swipes: true, cover });
+  viewer.frameListeners.delete(collect);
+  gaps.sort((a, b) => b - a);
+  const average = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  const mean = average(gaps);
+  return { mean, rate: 1000 / mean, slowest: 1000 / average(gaps.slice(0, Math.max(1, Math.round(gaps.length / 100)))) };
+}
+
 // What makes one picture expensive? Draws it with one kind of work left out at a time, as in movement.
 // The first and the last row are the same picture: if they differ, the phone changed its pace meanwhile.
-async function findLimit(viewer, pictures) {
+// `close`: only the few rows for the view of the rotors.
+async function findLimit(viewer, pictures, close = false) {
   const usual = viewer.easing();
   const scene = sceneOf(viewer);
   const machine = scene.getObjectByName('Enigma');
@@ -85,37 +110,47 @@ async function findLimit(viewer, pictures) {
     viewer.setQuality({ easing: { ...usual, ...change } });
     return () => viewer.setQuality({ easing: usual });
   };
-  // Pictures seen at a slant are read in up to eight places for each pixel.
-  const slant = (level) => {
-    const { renderer } = viewer;
-    const gl = renderer.getContext();
-    const extension = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (!extension) return;
-    for (const map of new Set(materials.flatMap((material) => [material.map, material.normalMap, material.roughnessMap, material.aoMap]))) {
-      const picture = map && renderer.properties.get(map).__webglTexture;
-      if (!picture) continue;
-      renderer.state.bindTexture(gl.TEXTURE_2D, picture);
-      gl.texParameterf(gl.TEXTURE_2D, extension.TEXTURE_MAX_ANISOTROPY_EXT, level ?? map.anisotropy);
-    }
+  const hide = (objects) => swap(objects, 'visible', false);
+  const solid = [];
+  machine.traverse((mesh) => { if (mesh.isMesh && !mesh.material.transparent) solid.push(mesh); });
+  // The way of drawing this device did not choose, see nearest.js.
+  const chosen = viewer.nearestFirst();
+  const otherWay = [chosen ? '· light for hidden surfaces too' : '· light only where it is seen', () => {
+    viewer.setQuality({ nearestFirst: !chosen });
+    return () => viewer.setQuality({ nearestFirst: chosen });
+  }];
+  // Every point is moved to its place, but hardly a pixel is painted.
+  const shapesOnly = () => {
+    viewer.renderer.setScissor(0, 0, 1, 1);
+    viewer.renderer.setScissorTest(true);
+    return () => viewer.renderer.setScissorTest(false);
   };
-
-  viewer.costOfFrame(pictures * 3); // the graphics card needs a moment to reach its full pace
-  await cost('One picture takes');
-  await cost('· at half the density', easing({ density: usual.density / 2, miss: usual.miss / 2 })); // the same shapes
-  await cost('· with rougher shapes', easing({ miss: 20 }));
-  await cost('· without shadows', swap(meshes, 'receiveShadow', false));
-  await cost('· without the lights behind', swap(lights.filter((light) => light.isDirectionalLight), 'visible', false));
-  await cost('· without the lamp as well', swap(lights, 'visible', false));
-  await cost('· without reflections', swap([scene], 'environment', null));
-  await cost('· without fine relief', swap(materials, 'normalMap', null));
-  await cost('· with simpler textures', () => { slant(1); return slant; });
-  await cost('· machine without any light', () => {
-    const lit = [];
-    machine.traverse((mesh) => { if (mesh.isMesh && !mesh.material.transparent) lit.push(mesh); });
+  const withoutLight = () => {
+    const lit = solid.filter((mesh) => mesh.visible);
     const undo = swap(lit, 'material', (mesh, { map, color }) => new MeshBasicMaterial({ map, color }))();
     const plain = lit.map(({ material }) => material);
     return () => { undo(); plain.forEach((material) => material.dispose()); };
-  });
+  };
+
+  viewer.costOfFrame(pictures * 3); // the graphics card needs a moment to reach its full pace
+  if (close) {
+    await cost('Close to the rotors, one picture');
+    await cost(...otherWay);
+    await cost('· machine without any light', withoutLight);
+    return rows;
+  }
+  await cost('One picture takes');
+  await cost('· at half the density', easing({ density: viewer.renderer.getPixelRatio() / 2, miss: usual.miss / 2 })); // the same shapes
+  await cost('· with lighter shapes', easing({ miss: 20 }));
+  await cost(...otherWay);
+  await cost('· without shadows', swap(meshes, 'receiveShadow', false));
+  await cost('· without the second light', hide(lights.filter((light) => light.isDirectionalLight)));
+  await cost('· without the lamp as well', hide(lights));
+  await cost('· without reflections', swap([scene], 'environment', null));
+  await cost('· without fine relief', swap(materials, 'normalMap', null));
+  await cost('· machine without any light', withoutLight);
+  await cost('· shapes only, no pixels', shapesOnly);
+  await cost('· nothing at all', hide(meshes));
   await cost('One picture once more');
   return rows;
 }
@@ -135,13 +170,13 @@ function timeGraphics(renderer) {
     queries.push(query);
   };
   return {
-    async stop() {
+    async stop(drawings) {
       renderer.render = draw;
       await new Promise((resolve) => { setTimeout(resolve, 500); }); // the last answers come late
       const valid = !gl.getParameter(extension.GPU_DISJOINT_EXT);
-      const times = queries.filter((query) => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)).map((query) => gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6).sort((a, b) => a - b);
+      const times = queries.filter((query) => gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)).map((query) => gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
       queries.forEach((query) => gl.deleteQuery(query));
-      return valid && times.length ? times[times.length >> 1] : 0;
+      return valid && times.length ? (times.reduce((sum, time) => sum + time, 0) / times.length) * drawings : 0;
     },
   };
 }

@@ -1,6 +1,6 @@
 import { loadCase, loadMachine, loadShaders, loadTable } from './model-loader.js';
 import './mechanism.js';
-import { FULL_QUALITY, fullQuality, pickQuality, watchQuality } from './quality.js';
+import { EASING, FULL_QUALITY, SAME_IN_MOVEMENT, fullQuality, pickQuality, watchQuality } from './quality.js';
 
 const PAGES = ['machine', 'how-its-built', 'how-it-encrypts', 'history', 'sources'];
 const $ = (selector) => document.querySelector(selector);
@@ -112,7 +112,8 @@ async function set3DUp() {
   window.enigma = viewer; // for the console and browser tests
   viewer.setQuality(quality);
   giveRenderer(viewer.renderer);
-  if (quality.saving !== false) {
+  if (quality.saving !== false && !SAME_IN_MOVEMENT) {
+    viewer.setQuality({ easing: EASING });
     watch = watchQuality(viewer);
     watch.pause(true); // until the first intro is over
   }
@@ -123,7 +124,9 @@ async function set3DUp() {
   machineReady = machineFile.then((root) => viewer.setMachine(root, { light: inTwoSteps })).then(() => {
     shownBytes = 1;
     performance.mark('model-ready');
-    watch?.begin(viewer.costOfFrame()); // the case is still closed and nothing moves
+    if (quality.saving === false) return;
+    const cost = viewer.tryNearest(); // the case is still closed and nothing moves
+    watch?.begin(cost);
   });
   machineReady.catch(giveUp3D);
   // The full version follows and is unpacked only after the intro, so that the case opens smoothly.

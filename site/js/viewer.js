@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
 import { UNSEEN, createLevels, orderParts } from './levels.js';
+import { createNearestFirst } from './nearest.js';
 import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
@@ -18,10 +19,11 @@ const STEADY_FRAMES = 6; // even frames in a row before the case may open
 const REHEARSAL_TRIANGLES = 60000; // new ones per frame
 const DUST_SETTLES = 1.5; // seconds the dust keeps drifting after the last movement
 // Drawing is what heats a phone. Fast screens ask for 120 pictures a second at 3 pixels per point;
-// in movement the eye sees no gain in that. The still picture is always drawn in full.
+// in movement the eye sees no gain in so many pictures. Every one of them is as sharp as at rest.
 const SMOOTH = 60; // pictures per second while something moves; screens between 60 and 120 keep their own pace
+const CLEARLY = 0.95; // of the time, for another way of drawing to be worth it
 const DRIFT = 30; // while only the dust moves
-const MOVING_DENSITY = 2;
+const SHARP = { density: 3, miss: UNSEEN }; // movement looks exactly like rest
 const UPLOAD = 4e6; // bytes of textures per frame
 const REHEARSAL_MS = 6; // spent on it in one frame
 const [SWIPE, REST] = [1300, 500]; // ms: how the performance test turns the machine
@@ -57,6 +59,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.02, 30);
   const room = createRoom(scene, renderer);
+  const nearest = createNearestFirst(renderer, scene);
   if (SHORT) shortenRoomLight(renderer, scene.environment);
   const machine = new MachineState();
   machine.onLamp = onLamp;
@@ -66,6 +69,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   let complete = false; // false while the light version stands here, which has nothing under the inner cover
   let hits = null;
   let levels = null;
+  let setOrder = null;
+  let nearestFirst = false; // see nearest.js and tryNearest
 
   // The whole stage listens, not only the canvas, so a drag can begin on a point.
   const controls = new OrbitControls(camera, stage);
@@ -97,7 +102,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   let spin = null;
   let intro = null;
   let dustTime = 0;
-  let easing = { density: MOVING_DENSITY, miss: UNSEEN }; // what movement may cost; slow devices get less, see quality.js
+  let easing = SHARP; // what movement may cost; less only for comparison, see quality.js
+  const isEased = () => easing.density < density || easing.miss > UNSEEN;
   let stub = null;
   let modelChanged = true;
   let rehearsal = null;
@@ -283,7 +289,14 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   function chooseLevels() {
     camera.updateMatrixWorld();
     const { cover, shield } = machine.now;
-    levels?.choose(camera, saving ? renderer.domElement.height : null, { miss: full ? UNSEEN : easing.miss, shut: !cover && !shield });
+    const shut = !cover && !shield;
+    levels?.choose(camera, saving ? renderer.domElement.height : null, { miss: full ? UNSEEN : easing.miss, shut });
+    setOrder?.(shut ? 'shut' : 'open');
+  }
+
+  function render() {
+    if (nearestFirst && saving && model?.visible) nearest.draw(camera);
+    else renderer.render(scene, camera);
   }
 
   function draw(time) {
@@ -314,11 +327,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     const busy = Boolean(moving || turned || flight || glide || spun || intro);
     if (busy || trail) busyTime = time; // a resting finger may move again at any moment
     drifting = !busy && !trail;
-    full = !saving || time - busyTime >= (easing.still ? CALM_SLOW : CALM);
+    full = !saving || !isEased() || time - busyTime >= (easing.still ? CALM_SLOW : CALM);
     setDensity(full ? density : Math.min(density, easing.density));
     chooseLevels();
     if (rehearsal) rehearseNext();
-    renderer.render(scene, camera);
+    render();
     renderer.domElement.style.visibility = '';
     if (saving) {
       const gl = renderer.getContext();
@@ -659,12 +672,15 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     await warmUp(root);
     root.updateMatrixWorld(true);
     const newLevels = createLevels(root);
-    orderParts(root);
+    const newOrder = orderParts(root);
+    nearest.mark(root);
+    await nearest.prepare(camera);
     nodes.setCablesGone(0); // absent at the start, but they have to be ready too
     await rehearse(root);
     machine.take(nodes);
     levels?.choose(camera, null); // so that the old full shapes are freed too
     levels = newLevels;
+    setOrder = newOrder;
     complete = !light;
     scene.remove(standIn);
     if (model) {
@@ -693,9 +709,10 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     });
   }
 
-  function setQuality({ pixelRatio, shadows, effects: showEffects, saving: save, easing: ease }) {
+  function setQuality({ pixelRatio, shadows, effects: showEffects, saving: save, easing: ease, nearestFirst: nearestOne }) {
     if (ease) easing = ease;
     if (save !== undefined) saving = save;
+    if (nearestOne !== undefined) nearestFirst = nearestOne;
     if (pixelRatio !== undefined) density = Math.min(pixelRatio, 3);
     if (shadows !== undefined) {
       room.setShadows(shadows);
@@ -726,17 +743,38 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     // Milliseconds the graphics card needs for one picture as in movement. Waits for it, so only for moments of rest.
     costOfFrame(pictures = 2) {
       const gl = renderer.getContext();
-      full = false;
-      setDensity(Math.min(density, easing.density));
+      full = !isEased();
+      setDensity(full ? density : Math.min(density, easing.density));
       chooseLevels();
       const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      renderer.render(scene, camera); // empties the queue and wakes the graphics card
+      render(); // empties the queue and wakes the graphics card
       finish();
       const start = performance.now();
-      for (let i = 0; i < pictures; i++) renderer.render(scene, camera);
+      for (let i = 0; i < pictures; i++) render();
       finish();
       invalidate();
       return (performance.now() - start) / pictures;
+    },
+    nearestFirst: () => nearestFirst,
+    // Draws the open machine both ways and keeps the faster one. Only while the case is still shut in the dark:
+    // the last picture is the usual one again, and only that is shown.
+    tryNearest() {
+      const { now } = machine;
+      const before = { ...now };
+      Object.assign(now, { lid: 1, flap: 1, cables: 1 });
+      machine.apply();
+      const cost = [0, 0];
+      for (const way of [0, 1, 0, 1]) {
+        nearestFirst = Boolean(way);
+        cost[way] += this.costOfFrame();
+      }
+      nearestFirst = cost[1] < cost[0] * CLEARLY;
+      Object.assign(now, before);
+      machine.apply();
+      renderer.shadowMap.needsUpdate = true;
+      chooseLevels();
+      render();
+      return cost[Number(nearestFirst)] / 2;
     },
     // Shows one frozen moment of the intro, for tuning it.
     previewIntro(dark, lamp = 0, open = 0) {
@@ -746,7 +784,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       updateIntro(0);
       controls.update();
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, camera);
+      render();
     },
     // One picture from a given place, for screenshots.
     still({ target, ...view }) {
@@ -756,7 +794,12 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       controls.update();
       chooseLevels();
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, camera);
+      render();
+    },
+    lowerCover() {
+      machine.set('cover', false);
+      place({ ...HOME, distance: homeDistance() });
+      changed();
     },
     stillRotors() {
       full = true;
@@ -766,7 +809,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       chooseLevels();
       room.setFill(machine.now.cover);
       renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, camera);
+      render();
       return renderer.domElement.toDataURL('image/jpeg', 0.92);
     },
     finishIntro() {
@@ -816,11 +859,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       changed();
     },
     // One even turn, used by the performance test. Resolves when it is over or cancelled.
-    spinOnce(seconds, { swipes = false } = {}) {
+    spinOnce(seconds, { swipes = false, cover = false } = {}) {
       return new Promise((resolve) => {
         // Always the same picture: open case, home view. Otherwise two runs cannot be compared.
-        machine.set('cover', false);
         machine.setAll(true);
+        machine.set('cover', cover);
         rotorView = false;
         flight = null;
         changed();

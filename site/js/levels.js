@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 export const UNSEEN = 0.4; // of a pixel
+const MOVES = 0.01; // metres; a pressed key and its lever leave their place by less
 
 // Ties the levels to the shapes they stand for. The scenes are those of the file: first the machine,
 // then the shapes of all levels. They share their points on the graphics card.
@@ -67,40 +68,56 @@ export async function orderPoints(scenes, rest) {
   }
 }
 
-// What lies on the outside is drawn first, then the graphics card skips everything hidden behind it.
-// Whatever has no number, the table and the room, comes last.
-const OUTSIDE = [[/^(Cover|Key)$/, -3], [/^(Body|Case)/, -2], [/./, -1]];
+// What lies in front is drawn first, then the graphics card skips everything hidden behind it before it
+// works out any light. The best order was tried out from many sides, with the inner cover shut and open.
+// Parts that are not named come after these; whatever has no number, the table and the room, comes last.
+const IN_FRONT = {
+  shut: ['Lid_Stay', 'Bulb', 'Case_Lid', 'Rotor_Shield', 'Key', 'Cover', 'Cover_Inside', 'Collar_All', 'Rotor', 'Cable', 'Case_Flap', 'Body', 'Jack'],
+  open: ['Lid_Stay', 'Collar_All', 'Cover_Inside', 'Cover', 'Key', 'Bulb', 'Rotor_Shield', 'Case_Lid', 'Rotor', 'Cable', 'Jack', 'Inside', 'Case_Flap', 'Body'],
+};
+const PARTS = /^(Lid_Stay|Bulb|Rotor(?!_Shield)|Cable|Jack)/;
 
+// Returns what puts the parts into the order for the inner cover open or shut.
 export function orderParts(root) {
+  const parts = [];
   root.traverse((mesh) => {
     if (!mesh.isMesh || mesh.material.transparent) return;
-    let part = mesh;
-    while (part.parent && part.parent !== root && !/^(Cover|Key|Body|Case)/.test(part.name)) part = part.parent;
-    mesh.renderOrder = OUTSIDE.find(([name]) => name.test(part.name.replace(/_\d+$/, '')))[1];
+    const name = (mesh.name || mesh.parent.name).replace(/_\d+$/, '');
+    const part = name.match(PARTS)?.[1] ?? name;
+    const place = (list) => (list.includes(part) ? list.indexOf(part) - list.length : 0) - 1;
+    parts.push({ mesh, shut: place(IN_FRONT.shut), open: place(IN_FRONT.open) });
   });
+  return (state) => { for (const part of parts) part.mesh.renderOrder = part[state]; };
 }
 
 export function createLevels(root) {
   const parts = [];
+  const place = new THREE.Matrix4();
   root.traverse((mesh) => {
     if (!mesh.isMesh || !mesh.userData.levels) return;
     const { geometry: full } = mesh;
-    if (mesh.isInstancedMesh) mesh.computeBoundingSphere(); // around all copies
-    else full.computeBoundingSphere();
-    parts.push({ mesh, full, levels: mesh.userData.levels, sphere: mesh.boundingSphere ?? full.boundingSphere });
+    full.computeBoundingBox();
+    // Every copy counts by itself: a ball around all of them would nearly always touch the camera.
+    const boxes = Array.from({ length: mesh.isInstancedMesh ? mesh.count : 1 }, (_, i) => {
+      const box = full.boundingBox.clone();
+      if (mesh.isInstancedMesh) box.applyMatrix4(mesh.getMatrixAt(i, place) ?? place);
+      return box;
+    });
+    parts.push({ mesh, full, levels: mesh.userData.levels, boxes });
   });
-  const place = new THREE.Sphere();
+  const world = new THREE.Box3();
 
   return {
     // `pixels` is the height of the picture. Null draws everything in full. `miss` is how much of a pixel
     // a shape may be off; more than UNSEEN allows the rough levels. `shut`: nobody sees under the inner cover.
     choose(camera, pixels, { miss = UNSEEN, shut = false } = {}) {
       const spread = pixels && (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / pixels; // metres per pixel, one metre away
-      for (const { mesh, full, levels, sphere } of parts) {
+      for (const { mesh, full, levels, boxes } of parts) {
         mesh.geometry = full;
         if (!pixels) continue;
-        place.copy(sphere).applyMatrix4(mesh.matrixWorld);
-        const distance = Math.max(camera.near, place.center.distanceTo(camera.position) - place.radius);
+        let distance = Infinity;
+        for (const box of boxes) distance = Math.min(distance, world.copy(box).applyMatrix4(mesh.matrixWorld).distanceToPoint(camera.position));
+        distance = Math.max(camera.near, distance - MOVES);
         mesh.geometry = levels.find((level) => level.error < miss * spread * distance && (!level.rough || miss > UNSEEN) && (!level.shut || shut))?.geometry ?? full;
       }
     },
