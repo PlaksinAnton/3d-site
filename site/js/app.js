@@ -1,4 +1,4 @@
-import { loadCase, loadMachine, loadTable } from './model-loader.js';
+import { loadCase, loadMachine, loadShaders, loadTable } from './model-loader.js';
 import './mechanism.js';
 import { FULL_QUALITY, fullQuality, pickQuality, watchQuality } from './quality.js';
 
@@ -86,6 +86,8 @@ async function set3DUp() {
   const machineFile = loadMachine({ name: inTwoSteps ? 'first' : quality.tier, renderer, onProgress: showProgress });
   const tableFiles = loadTable(quality);
   const caseFile = loadCase();
+  const shaderFile = inTwoSteps ? loadShaders(renderer) : null;
+  shaderFile?.catch(() => {});
   tableFiles.catch(() => {});
   caseFile.catch(() => {});
   machineFile.catch(() => {}); // handled below, once the viewer exists
@@ -110,13 +112,14 @@ async function set3DUp() {
   window.enigma = viewer; // for the console and browser tests
   viewer.setQuality(quality);
   giveRenderer(viewer.renderer);
-  if (!FULL_QUALITY) {
+  if (quality.saving !== false) {
     watch = watchQuality(viewer, quality);
     watch.pause(true); // until the first intro is over
   }
 
   tableFiles.then((images) => viewer.setTable(images)).catch((error) => console.warn('No table texture:', error));
   caseFile.then((root) => viewer.setCase(root)).then(() => performance.mark('case-ready')).catch((error) => console.warn('No case model:', error));
+  shaderFile?.then((root) => viewer.setShaders(root)).catch((error) => console.warn('Shaders not prepared:', error));
   machineReady = machineFile.then((root) => viewer.setMachine(root, { light: inTwoSteps })).then(() => {
     shownBytes = 1;
     performance.mark('model-ready');
@@ -125,6 +128,7 @@ async function set3DUp() {
   // The full version follows and is unpacked only after the intro, so that the case opens smoothly.
   fullReady = machineReady.then(async () => {
     if (inTwoSteps) await viewer.setMachine(await loadMachine({ name: quality.tier, renderer, ready: afterIntro }));
+    watch?.settle();
     performance.mark('model-full');
   }).catch((error) => console.warn('No full model:', error));
 
@@ -212,10 +216,9 @@ function setUpMeasuring(watch) {
     run.disabled = true;
     run.textContent = 'Measuring…';
     if (!await skipToMachine()) return;
-    watch?.pause(true); // the quality must not change halfway
     await fullReady;
     const { measure } = await import('./perf.js');
-    const rows = await measure(viewer);
+    const rows = await measure(viewer, watch);
     watch?.pause(false);
     list.replaceChildren(...rows.map(([name, value]) => {
       const row = document.createElement('div');

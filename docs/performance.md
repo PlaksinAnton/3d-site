@@ -68,7 +68,7 @@ On Antony's phone the private preview of the version above was ready after 11.2 
 - **Slowest frames**: when the browser missed one refresh of a 120 Hz screen, the page waited for one more and the picture came after 25 ms, 40 fps. Missed refreshes are now counted, so it comes on time.
 - "Measure performance" now tells when the first file was downloaded and unpacked and when the full detail was there.
 
-After every new build of `enigma-desktop.glb`: `npm run site` in `tools/model/` makes the levels and then the first file (needs Playwright, about a minute).
+After every new build of `enigma-desktop.glb`: `npm run site` in `tools/model/` makes the levels, the first file and the file with the materials (needs Playwright, about a minute).
 
 ## The machine rebuilt after a real Enigma I (28 December 2026, 21:30)
 
@@ -81,6 +81,14 @@ The new model has more parts, most of them under the inner cover. `first.mjs` ma
 | Triangles while a part moves, with shadows | 884,000 | 776,000 |
 | First file of the machine | 9.0 MB | 8.3 MB |
 | Everything until the case opens, with Brotli | 12.2 MB | 11.8 MB |
+
+## Slow phones (29 December 2026)
+
+A realme C85 (Snapdragon 685) drew 15 pictures a second, 6 in the slowest 1%, and the case could open after 13.3 s: downloaded by 5.9, unpacked by 7.0. What holds it up, pixels or shapes, is not known yet. "Measure performance" now finds that out by itself on a device below 40 fps.
+
+- **For every device: only what is in sight.** While the inner cover is shut, `first.mjs` gives each shape under it a level with only the triangles in sight. Triangles while turning: 495,000 before, 309,000 now. With shadows: 748,000 and 520,000. Pictures compared with `?max` from four places: no difference to the eye.
+- **For slow devices: cheaper movement** (`quality.js`). Below 40 fps for two seconds of movement: density 1.5, then 1.15, then 0.9, with rougher shapes, then smaller shadows, then no dust. Below 22 fps two steps at once. At rest the picture is drawn in full density with the usual shapes. A device that keeps 40 fps is not touched.
+- **For every device: programs of the graphics card ahead of time.** `enigma-shaders.glb` (0.24 MB, 0.02 with Brotli) holds all materials on single triangles, so the programs are built while the machine is still downloading. On the build machine all but 3 of 40 were ready before the machine was unpacked. Small textures go to the card several per frame, and the first drawings are packed into fewer frames.
 
 ## On a real phone (28 December 2026)
 

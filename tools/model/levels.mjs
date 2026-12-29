@@ -8,9 +8,10 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
-const ERRORS = [0.00006, 0.00015, 0.00035]; // metres
+// error: metres. tilt: how far a normal may turn on average, as part of its length.
+// The rough one shows close up. It is only for movement on devices that are too slow otherwise.
+const STEPS = [{ error: 0.00006, tilt: 0.003 }, { error: 0.00015, tilt: 0.003 }, { error: 0.00035, tilt: 0.003 }, { error: 0.0006, tilt: 0.05, rough: true }];
 const WORTH = 0.85; // a level is kept if it has fewer than this share of the triangles of the one before
-const TILT = 0.003; // how far a normal may turn on average, as part of its length
 const FLAT = 0.9999; // a triangle is flat if its corners look this much along its own normal
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
@@ -37,7 +38,7 @@ function addLevels(document) {
   const [buffer] = root.listBuffers();
   const levels = document.createScene('Levels');
   let before = 0;
-  const after = ERRORS.map(() => 0);
+  const after = STEPS.map(() => 0);
   for (const mesh of meshes) {
     if (/^Cable/.test(mesh.getName())) continue; // bent by the site, see cables.js
     const nodes = mesh.listParents().filter((parent) => parent.propertyType === 'Node');
@@ -49,13 +50,13 @@ function addLevels(document) {
     let last = mesh.listPrimitives().map((primitive) => primitive.getIndices());
     before += copies * last.reduce((sum, { getCount }, i) => sum + last[i].getCount() / 3, 0);
     mesh.listPrimitives().forEach((primitive, i) => primitive.setExtras({ ...primitive.getExtras(), shape: `${mesh.getName()} ${i}` }));
-    ERRORS.forEach((error, step) => {
+    STEPS.forEach(({ error, tilt, rough }, step) => {
       const level = document.createMesh(`${mesh.getName()}_${step + 1}`);
       last = mesh.listPrimitives().map((primitive, i) => {
-        const lighter = simplify(primitive, error / scale);
+        const lighter = simplify(primitive, error / scale, tilt);
         if (!lighter.length || lighter.length >= last[i].getCount() * WORTH) return last[i];
         const indices = document.createAccessor().setType('SCALAR').setArray(lighter).setBuffer(buffer);
-        const copy = document.createPrimitive().setIndices(indices).setMaterial(primitive.getMaterial()).setExtras({ levelOf: `${mesh.getName()} ${i}`, error });
+        const copy = document.createPrimitive().setIndices(indices).setMaterial(primitive.getMaterial()).setExtras({ levelOf: `${mesh.getName()} ${i}`, error, ...(rough && { rough }) });
         for (const semantic of primitive.listSemantics()) copy.setAttribute(semantic, primitive.getAttribute(semantic));
         level.addPrimitive(copy);
         return indices;
@@ -66,10 +67,10 @@ function addLevels(document) {
     });
   }
   root.setDefaultScene(root.listScenes().find((scene) => scene !== levels));
-  console.log('triangles', before, ...ERRORS.map((error, i) => `| ${(error * 1000).toFixed(2)} mm: ${after[i]}`));
+  console.log('triangles', before, ...STEPS.map(({ error }, i) => `| ${(error * 1000).toFixed(2)} mm: ${after[i]}`));
 }
 
-function simplify(primitive, error) {
+function simplify(primitive, error, tilt) {
   const read = (semantic) => {
     const accessor = primitive.getAttribute(semantic);
     if (!accessor) return null;
@@ -87,7 +88,7 @@ function simplify(primitive, error) {
   const positions = pick(points, 3, source);
   const share = error / MeshoptSimplifier.getScale(positions, 3); // the simplifier counts in parts of the size of the mesh
   const parts = [];
-  if (normals) parts.push({ ...normals, weight: share / TILT });
+  if (normals) parts.push({ ...normals, weight: share / tilt });
   for (const semantic of ['TEXCOORD_0', 'TEXCOORD_1']) {
     const places = read(semantic);
     // A picture may slide over the surface as far as the surface itself may move.

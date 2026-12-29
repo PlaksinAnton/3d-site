@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
-import { createLevels, orderParts } from './levels.js';
+import { UNSEEN, createLevels, orderParts } from './levels.js';
 import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
@@ -21,6 +21,8 @@ const DUST_SETTLES = 1.5; // seconds the dust keeps drifting after the last move
 const SMOOTH = 60; // pictures per second while something moves; screens between 60 and 120 keep their own pace
 const DRIFT = 30; // while only the dust moves
 const MOVING_DENSITY = 2;
+const UPLOAD = 4e6; // bytes of textures per frame
+const REHEARSAL_MS = 6; // spent on it in one frame
 const CALM = 120; // ms without movement before the full density comes back
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.022, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
@@ -85,6 +87,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   let spin = null;
   let intro = null;
   let dustTime = 0;
+  let easing = { density: MOVING_DENSITY, miss: UNSEEN }; // what movement may cost; slow devices get less, see quality.js
+  let stub = null;
   let modelChanged = true;
   let rehearsal = null;
   let tableLevel = null; // null until its pictures are here
@@ -258,7 +262,9 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
 
   function chooseLevels() {
     camera.updateMatrixWorld();
-    levels?.choose(camera, saving ? renderer.domElement.height : null);
+    const { cover, shield } = machine.now;
+    const resting = renderer.getPixelRatio() === density && density > easing.density;
+    levels?.choose(camera, saving ? renderer.domElement.height : null, { miss: resting ? UNSEEN : easing.miss, shut: !cover && !shield });
   }
 
   function draw(time) {
@@ -284,17 +290,18 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
     if (reducedMotion.matches && !intro) dustTime = 0;
     if (!effects) dustTime = 0;
+    if (easing.still && !moving && !turned && !flight && !spin && !intro) dustTime = 0;
     if (dustTime) room.moveDust(dt * Math.min(1, dustTime / DUST_SETTLES));
     const busy = Boolean(moving || turned || flight || glide || spin || intro);
     if (busy || trail) busyTime = time; // a resting finger may move again at any moment
     drifting = !busy && !trail;
-    setDensity(saving && time - busyTime < CALM ? Math.min(density, MOVING_DENSITY) : density);
+    setDensity(saving && time - busyTime < CALM ? Math.min(density, easing.density) : density);
     chooseLevels();
     if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
     renderer.domElement.style.visibility = '';
     placePoints();
-    for (const listener of frameListeners) listener(time);
+    for (const listener of frameListeners) listener(time, busy);
     const sharp = renderer.getPixelRatio() === density;
     if (busy || rehearsal || dustTime || (!sharp && !trail)) invalidate();
     else last = 0;
@@ -507,10 +514,24 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
         for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
       }
     });
+    let bytes = 0;
     for (const texture of textures) {
       renderer.initTexture(texture);
+      bytes += texture.mipmaps?.reduce((sum, { data }) => sum + (data?.byteLength ?? 0), 0) ?? 0;
+      if (bytes < UPLOAD) continue;
+      bytes = 0;
       await nextFrame();
     }
+    await nextFrame();
+  }
+
+  // Prepares the programs of the graphics card with a machine of single triangles.
+  async function setShaders(root) {
+    if (model) return;
+    stub = root;
+    tuneMaterials(root);
+    machine.prepare(root);
+    await renderer.compileAsync(root, camera, scene);
   }
 
   // The first drawing of the machine is slow: a million triangles go to the graphics card and it
@@ -539,26 +560,31 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
   }
 
   function rehearseNext() {
-    const { root, batches } = rehearsal;
-    const batch = batches.shift();
+    const { batches } = rehearsal;
+    const start = performance.now();
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    do rehearseBatch(rehearsal.root, batches.shift());
+    while (batches.length && performance.now() - start < REHEARSAL_MS);
+    renderer.setScissorTest(false);
+    if (!model) renderer.shadowMap.needsUpdate = true;
+    if (!batches.length) endRehearsal();
+  }
+
+  function rehearseBatch(root, batch) {
     const show = (on) => batch.forEach((mesh) => { mesh.visible = on; });
     const culled = batch.map((mesh) => mesh.frustumCulled);
     show(true);
     batch.forEach((mesh) => { mesh.frustumCulled = false; });
     scene.add(root);
-    renderer.setScissor(0, 0, 1, 1);
-    renderer.setScissorTest(true);
     // A machine that is already on the table keeps its shadow and is left out of this drawing.
     if (model) model.visible = false;
     else renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
-    renderer.setScissorTest(false);
     if (model) model.visible = true;
-    else renderer.shadowMap.needsUpdate = true;
     scene.remove(root);
     show(false);
     batch.forEach((mesh, i) => { mesh.frustumCulled = culled[i]; });
-    if (!batches.length) endRehearsal();
   }
 
   function endRehearsal() {
@@ -618,6 +644,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       scene.remove(model);
       free(model);
     }
+    if (stub) free(stub);
+    stub = null;
     model = root;
     scene.add(root);
     hits = createHitAreas(root);
@@ -638,7 +666,8 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     });
   }
 
-  function setQuality({ pixelRatio, shadows, effects: showEffects, saving: save }) {
+  function setQuality({ pixelRatio, shadows, effects: showEffects, saving: save, easing: ease }) {
+    if (ease) easing = ease;
     if (save !== undefined) saving = save;
     if (pixelRatio !== undefined) density = Math.min(pixelRatio, 3);
     if (shadows !== undefined) {
@@ -661,9 +690,11 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     playIntro,
     skipIntro,
     setCase,
+    setShaders,
     setTable,
     setMachine,
     setQuality,
+    easing: () => easing,
     // Shows one frozen moment of the intro, for tuning it.
     previewIntro(dark, lamp = 0, open = 0) {
       if (!intro) this.playIntro();

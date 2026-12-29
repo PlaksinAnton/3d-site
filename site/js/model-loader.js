@@ -22,6 +22,14 @@ export async function loadMachine({ name, renderer, onProgress, ready }) {
   return root;
 }
 
+// The same materials on single triangles, see setShaders in viewer.js.
+export async function loadShaders(renderer) {
+  const bytes = download(new URL('enigma-shaders.glb', ASSETS), 'high');
+  bytes.catch(() => {}); // it may fail before the parser is here to notice
+  const { parseModel } = await import('./model-parser.js');
+  return parseModel(bytes, renderer, DECODERS);
+}
+
 // The closed case that stands under the lamp while the machine is still loading.
 export async function loadCase() {
   const bytes = download(new URL('enigma-case.glb', ASSETS), 'high');

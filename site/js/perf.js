@@ -2,7 +2,13 @@
 // The same file runs in before/ and in site/. Nothing is sent anywhere.
 const SECONDS = 6;
 
-export async function measure(viewer) {
+// `watch` is the one from quality.js. It may first find the quality that suits the device.
+export async function measure(viewer, watch) {
+  if (watch) {
+    watch.pause(false);
+    await viewer.spinOnce(SECONDS);
+    watch.pause(true);
+  }
   const times = [];
   const collect = (time) => times.push(time);
   const timer = timeGraphics(viewer.renderer);
@@ -16,10 +22,13 @@ export async function measure(viewer) {
   const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
   const { calls, triangles, textureBytes, fileBytes, readyAfter } = counters(viewer);
   const { width, height } = viewer.renderer.domElement;
+  const limits = 1000 / mean(gaps) < 40 ? await findLimit(viewer) : [];
   const megabytes = (bytes) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 0)} MB`;
   return [
     ['Average frame rate', `${Math.round(1000 / mean(gaps))} fps`],
     ['Slowest 1% of frames', `${Math.round(1000 / mean(slowest))} fps`],
+    ...(watch ? [['Savings in movement', watch.level() ? `${watch.level()} of ${watch.steps}` : 'none needed']] : []),
+    ...limits,
     // The work, and with it the heat, is roughly the time per frame times the frame rate.
     ['Graphics card per frame', graphics ? `${graphics.toFixed(1)} ms` : 'not reported'],
     ['Graphics card busy', graphics ? `${Math.round(graphics * (1000 / mean(gaps)) / 10)}%` : 'not reported'],
@@ -34,6 +43,26 @@ export async function measure(viewer) {
       .map(([label, time]) => [label, `${(time / 1000).toFixed(1)} s`]),
     ['Canvas', `${width} × ${height}`],
   ];
+}
+
+// On a slow device: which kind of work holds it up? Turns with less of one kind at a time.
+async function findLimit(viewer) {
+  const usual = viewer.easing();
+  const rate = async (change) => {
+    viewer.setQuality({ easing: { ...usual, ...change } });
+    const times = [];
+    const collect = (time) => times.push(time);
+    viewer.frameListeners.add(collect);
+    await viewer.spinOnce(2);
+    viewer.frameListeners.delete(collect);
+    return `${Math.round((1000 * (times.length - 1)) / (times.at(-1) - times[0]))} fps`;
+  };
+  const rows = [
+    ['With a quarter of the pixels', await rate({ density: usual.density / 2, miss: usual.miss / 2 })], // the same shapes
+    ['With the roughest shapes', await rate({ miss: 20 })],
+  ];
+  viewer.setQuality({ easing: usual });
+  return rows;
 }
 
 // Asks the graphics card how long it worked on each picture. Not every browser tells.

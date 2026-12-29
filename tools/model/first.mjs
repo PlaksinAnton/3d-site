@@ -53,6 +53,7 @@ for (const node of extra.listChildren()) {
   node.dispose();
 }
 extra.dispose();
+const sights = new Map(); // shape: which triangles of its finest level are in sight
 const covered = new Set(); // shapes of which nothing is in sight
 markCovered(root); // takes off the marks of an earlier run
 await write();
@@ -62,14 +63,43 @@ for (const primitive of shapes) {
   const { shape } = primitive.getExtras();
   if (WHOLE.test(shape) || !seen[shape]) continue;
   if (!seen[shape].includes(1)) covered.add(shape);
-  keepTriangles(primitive, inSight(primitive, seen[shape]));
+  const stays = inSight(primitive, seen[shape]);
+  sights.set(shape, stays);
+  keepTriangles(primitive, primitive.getIndices().getArray().filter((_, i) => stays[Math.floor(i / 3)]));
 }
 markCovered(root);
 await write();
 const full = await io.readBinary(readFileSync(asset('desktop')));
 markCovered(full.getRoot());
+addSights(full);
 writeFileSync(asset('desktop'), await io.writeBinary(full));
 console.log('not drawn under the shut cover:', [...covered].join(', '));
+
+// While the inner cover is shut, the full file too draws only what is in sight: one more level for each shape.
+function addSights(file) {
+  const place = file.getRoot();
+  const scene = place.listScenes().find((one) => one.getName() === 'Levels');
+  const primitives = place.listMeshes().flatMap((mesh) => mesh.listPrimitives());
+  for (const [shape, stays] of sights) {
+    const levels = primitives.filter((primitive) => primitive.getExtras().levelOf === shape && !primitive.getExtras().shut);
+    const [finest] = levels.sort((a, b) => a.getExtras().error - b.getExtras().error);
+    if (!finest || covered.has(shape)) continue;
+    const old = finest.getIndices();
+    const index = old.getArray().filter((_, i) => stays[Math.floor(i / 3)]);
+    if (index.length > old.getCount() * 0.8) continue;
+    const primitive = file.createPrimitive().setMaterial(finest.getMaterial()).setIndices(old.clone().setArray(index))
+      .setExtras({ levelOf: shape, error: finest.getExtras().error, shut: true });
+    for (const semantic of finest.listSemantics()) primitive.setAttribute(semantic, finest.getAttribute(semantic));
+    scene.addChild(file.createNode(`${shape} shut`).setMesh(file.createMesh(`${shape} shut`).addPrimitive(primitive)));
+  }
+}
+
+// A machine of single triangles with the same materials. It arrives in a moment, so the site can prepare
+// the programs of the graphics card while the real one is still downloading.
+const [tiny] = root.listTextures().map((texture) => dropLargest(texture.getImage(), 4)).sort((a, b) => a.length - b.length);
+for (const texture of root.listTextures()) texture.setImage(tiny);
+for (const primitive of root.listMeshes().flatMap((mesh) => mesh.listPrimitives())) keepTriangles(primitive, primitive.getIndices().getArray().slice(0, 3));
+await write('shaders');
 
 // The site does not draw these shapes until the inner cover or its shield opens (machine-state.js).
 function markCovered(place) {
@@ -79,16 +109,16 @@ function markCovered(place) {
   }
 }
 
-async function write() {
+async function write(name = 'first') {
   for (const accessor of root.listAccessors()) if (accessor.listParents().every((parent) => parent === root)) accessor.dispose();
   const bytes = await io.writeBinary(document);
-  writeFileSync(asset('first'), bytes);
+  writeFileSync(asset(name), bytes);
   const pictures = root.listTextures().reduce((sum, texture) => sum + texture.getImage().length, 0);
   const triangles = shapes.reduce((sum, primitive) => sum + primitive.getIndices().getCount() / 3, 0);
-  console.log(`enigma-first.glb ${(bytes.length / 1e6).toFixed(2)} MB, pictures ${(pictures / 1e6).toFixed(2)} MB, shapes ${triangles} triangles without copies`);
+  console.log(`enigma-${name}.glb ${(bytes.length / 1e6).toFixed(2)} MB, pictures ${(pictures / 1e6).toFixed(2)} MB, shapes ${triangles} triangles without copies`);
 }
 
-// The triangles marked with 1 and their neighbours. Points at the same place count as one.
+// Marks the triangles marked with 1 and their neighbours. Points at the same place count as one.
 function inSight(primitive, marks) {
   const index = primitive.getIndices().getArray();
   const points = primitive.getAttribute('POSITION').getArray();
@@ -105,7 +135,7 @@ function inSight(primitive, marks) {
     place.forEach((name, i) => { if (near[name]) stays[Math.floor(i / 3)] = 1; });
   }
   if (!stays.includes(1)) stays[0] = 1; // a file may not hold an empty shape
-  return index.filter((_, i) => stays[Math.floor(i / 3)]);
+  return stays;
 }
 
 // Gives the primitive these triangles and leaves out the points none of them uses.

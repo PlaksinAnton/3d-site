@@ -43,5 +43,19 @@
     "firstUnpackedSeconds": 2.5,
     "modelReadySeconds": 3.6,
     "modelFullSeconds": 8.5
+  },
+  "weak phone": {
+    "device": "realme C85, Snapdragon 685, 8 GB, browser, shared preview",
+    "date": "2026-12-29 01:56",
+    "build": "dec5b94",
+    "averageFps": 15,
+    "slowest1PercentFps": 6,
+    "calls": 96,
+    "triangles": 495331,
+    "textureMB": 176,
+    "filesMB": 41,
+    "firstDownloadedSeconds": 5.9,
+    "firstUnpackedSeconds": 7.0,
+    "modelReadySeconds": 13.3
   }
 }
