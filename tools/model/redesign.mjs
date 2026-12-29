@@ -2,7 +2,7 @@
 // everything is made of. Gives a list of shapes; a shape that repeats is listed once with all its places.
 import { BODY, bounds, readSource } from './source.mjs';
 import { isText } from './labels.mjs';
-import { NUMBERS_AT, ROTOR_X, SIDES, WHEEL_AT, DOWN, FRONT, TILE, TINT, fineness, lookOf, random, screw, setDetail, setSteps, turned } from './kit.mjs';
+import { KEY_Z, LAMP_Z, NUMBERS_AT, ROTOR_X, ROW_X, SIDES, TEST_X, WHEEL_AT, DOWN, FRONT, TILE, TINT, fineness, lookOf, random, screw, setDetail, setSteps, turned } from './kit.mjs';
 import { drape } from './drape.mjs';
 import { soften } from './lines.mjs';
 import { RATCHET, RIM, VALLEY_AT } from '../../site/js/stroke.js';
@@ -190,7 +190,10 @@ export function refit(source) {
     if (part.node === 'Chassis' || (part.node === 'Plugboard' && sizeOf(part)[2] > 7)) return { ...part, group: 'Inside' };
     if (/^Rotor_/.test(part.group) && isText(part)) return backwards(shifted(part, [NUMBERS_AT - 2.5, 0, 0]));
     if (part.group === 'Case_Lid') return shifted(part, lidShift.map((v, k) => v * mm + (part.material === 'Filter_Green' ? [0, 0, 183][k] : 0)));
-    if (/^Key_/.test(part.node)) { const z = middleOf(part)[2]; return shifted(part, [0, ROW_LIFT.find(([row]) => Math.abs(row - z) < 9)[1], 0]); }
+    if (/^(Key|Lamp)_.$/.test(part.node)) {
+      const key = part.node.startsWith('Key'), first = key ? 78 : 0, row = round((middleOf(part)[2] - first) / 20); // the rows of the source
+      return shifted(part, [ROW_X[row], key ? ROW_LIFT[row] : 0, (key ? KEY_Z : LAMP_Z)[row] - first - 20 * row]);
+    }
     const size = sizeOf(part), board = part.material === 'Enigma_Wood';
     const floor = board && part.node === 'Case_Base' && size[0] > 200 && size[2] > 200;
     if (part.group !== 'Case_Flap' && !floor) return part;
@@ -385,7 +388,7 @@ export async function machine({ detail = 0.03, segments = 64, bulbs = 32, fine =
   add('KeyStrip', under.strip, below(STRIP_ROOT), true); // bends: turns about its root
   add('Collar', lampCollar(segments), LAMPS.map(([x, z]) => at('Cover_Inside', move(x, -1.9, z))), true);
   // Beside the 26 lamps of the letters there is one for testing cables, and ten spare ones are in the lid.
-  places.bulb.push(at('Inside', move(-98, 83, 20)));
+  places.bulb.push(at('Inside', move(-TEST_X, 83, LAMP_Z[1])));
   const holder = times(move(0, HOLDER.y, HOLDER.z - HOLDER.wide * Math.SQRT1_2 - 0.2), turn('x', PI / 4), move(0, -1, HOLDER.wide / 2), turn('x', PI));
   places.bulb.push(...SPARE_LAMPS.map((x) => at('Case_Lid', times(holder, move(x, 0, 0), turn('y', x)))));
   add('Bulb', bulb(bulbs), places.bulb, true);

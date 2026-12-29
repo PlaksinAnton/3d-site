@@ -5,7 +5,7 @@
 // that limits a step.
 // All values in mm, in the axes of the machine: x to the right, y up, z towards the viewer.
 import { AXIS, FRAME_TOP, LOW, PIVOT, TIP } from '../../site/js/stroke.js';
-import { DOWN, ROTOR_X, SIDES, TILE, acrossX, lying, post, random, rect, roundX, screwAt, shaftX, sleeveX, spring, turned } from './kit.mjs';
+import { DOWN, KEY_Z, ROTOR_X, SIDES, TILE, acrossX, lying, post, random, rect, roundX, screwAt, shaftX, sleeveX, spring, turned } from './kit.mjs';
 import { merge, move, placed, times } from './shapes.mjs';
 
 const { PI, cos, sin } = Math;
@@ -96,10 +96,10 @@ export function stepping() {
   // The frame: a black casting under the keys, and two steel arms along the floor to the low shaft.
   const cast = [], arms = [];
   const beam = (x0, z0, x1, z1) => placed(lying(rect(x0, z0 - PIVOT[1], x1, z1 - PIVOT[1], 1), 25.5 - PIVOT[0], FRAME_TOP - 25.5, { tile: TILE.bakelite, bevel: 0.6 }), move(0, 0, 0));
-  for (const z of [62, 76, 96, 116]) cast.push(beam(-104, z, 104, z + 4));
-  for (const x of [-104, -62, -21, 20, 59, 100]) cast.push(beam(x, 63, x + 4, 119));
+  for (const z of [KEY_Z[0] - 14, ...KEY_Z]) cast.push(beam(-104, z - 2, 104, z + 2));
+  for (const x of [-104, -62, -21, 20, 59, 100]) cast.push(beam(x, KEY_Z[0] - 15, x + 4, KEY_Z[2] + 1));
   for (const x of [-99.6, RIGHT - 3.9]) {
-    arms.push(acrossX(local(PIVOT, [[-133.5, 35, 4], [-133.5, 42, 4], [-124.5, 42, 4], [-122, 30, 6], [-116, 19, 6], [-38, 19, 8], [-24, 23, 8], [24, 22.5, 12], [58, 27, 2], [58, 31.4, 1], [66, 31.4, 1], [66, 21.6, 3], [24, 17.2, 14], [-4, 14.4, 12], [-119, 14.4, 5]]), x, 2.4));
+    arms.push(acrossX(local(PIVOT, [[-133.5, 35, 4], [-133.5, 42, 4], [-124.5, 42, 4], [-122, 30, 6], [-116, 19, 6], [-38, 19, 8], [-24, 23, 8], [24, 22.5, 12], [46, 26, 2], [46, 31.4, 1], [54, 31.4, 1], [54, 20.6, 3], [24, 17.2, 14], [-4, 14.4, 12], [-119, 14.4, 5]]), x, 2.4));
     const inner = x < 0 ? x + 2.4 : x - 7;
     grey.push(acrossX([[-16, FLOOR, 0], [-16, 21, 3], [-4, 21, 3], [-4, FLOOR, 0]], inner, 7)); // the block on the floor
     steel.push(screwAt([x < 0 ? x - 0.1 : x + 2.5, ...PIVOT], x < 0 ? '-x' : '+x', 3.6, 1.4));

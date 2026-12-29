@@ -31,13 +31,13 @@ const edgeAt = (a) => {
 };
 
 // Everything a pressed key moves, for `t` from 0 (at rest) to 1 (down). Angles are values of rotation.x.
-//   drop    how far the key goes down, in mm; `z` tells its row: 78, 98 or 118
+//   drop    how far the key goes down, in mm; `z` tells its row: 66, 88.5 or 111
 //   strip   the brass strip under the key, KeyStrip_All
 //   frame   Step_Frame
 //   pawl    a pawl in a tooth: always the right one, the others only over a notch. Its rotor turns by `rotor`:
 //           the pawl pushes the wheel over the crest, the sprung roller pulls it on into the next hollow
 //   slide   a pawl that finds no notch and slides on the rim
-export function keyStroke(t, z = 98) {
+export function keyStroke(t, z = 88.5) {
   const frame = SWING * Math.max(0, t - 0.1) / 0.9;
   const beam = swung([FRAME_TOP - PIVOT[0], z - PIVOT[1]], frame);
   const drop = Math.min(1, t / 0.1) * FOOT_GAP + FRAME_TOP - PIVOT[0] - beam[0];
@@ -54,5 +54,5 @@ export function keyStroke(t, z = 98) {
   const pushed = Math.max(0, tipAt(pawl)[0] - VALLEY_AT);
   const rotor = pushed > 0.56 * STEP ? STEP : pushed; // the crest lies half way
   if (rotor === STEP) pawl = settle((a) => edgeAt(a - VALLEY_AT - STEP) + 0.05);
-  return { drop, strip: asin(Math.min(1, drop / 26)), frame, pawl, slide, rotor };
+  return { drop, strip: asin(Math.min(1, drop / 29)), frame, pawl, slide, rotor };
 }

@@ -4,6 +4,7 @@ import { bounds } from './source.mjs';
 import { fillOutline, fillTriangle, packRows } from './pack.mjs';
 import { INSTRUCTIONS, letters as set } from './text.mjs';
 import { DIAL, LAMPS } from './cover.mjs';
+import { LAMP_Z, TEST_X } from './kit.mjs';
 import { MEMO } from './case.mjs';
 
 const TEXT = { Ink_Black: [0.018, 0.017, 0.016], Paint_White: [0.68, 0.66, 0.58], Film_Letters: [0.62, 0.58, 0.46] };
@@ -50,8 +51,8 @@ function newLines() {
   // Inside.
   put('Cover_Inside', 'down', RED, 0.73, 'Nur Glühlampen mit 12 mm', { font: 'narrow', size: 5, at: [39, 25.6] }, 0.35);
   put('Cover_Inside', 'down', RED, 0.73, 'Durchmesser verwenden.', { font: 'narrow', size: 5, at: [39, 17.2] }, 0.35);
-  put('Inside', 'up', RED, 83.43, 'Lampenprüfung', { font: 'narrow', size: 1.75, at: [98, -20], arc: [7.05, 0] }, 0.6);
-  put('Inside', 'up', RED, 83.43, 'Kabelprüfung', { font: 'narrow', size: 1.75, at: [-98, -20], arc: [7.05, Math.PI] }, 0.6);
+  put('Inside', 'up', RED, 83.43, 'Lampenprüfung', { font: 'narrow', size: 1.75, at: [TEST_X, -LAMP_Z[1]], arc: [7.05, 0] }, 0.6);
+  put('Inside', 'up', RED, 83.43, 'Kabelprüfung', { font: 'narrow', size: 1.75, at: [-TEST_X, -LAMP_Z[1]], arc: [7.05, Math.PI] }, 0.6);
   // The plate with the number. The museum hides the number of its machine, so there is only the maker, /jla/, and the year.
   put('Body', 'up', WHITE, 90.33, 'A', { size: 3, at: [0, -126.4] });
   put('Body', 'up', WHITE, 90.33, '/jla/42', { size: 2.4, at: [0, -133] });

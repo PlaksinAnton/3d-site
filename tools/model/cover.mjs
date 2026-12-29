@@ -1,14 +1,13 @@
 // The inner cover with everything on it, after photographs of the late Enigma I A13852 (Crypto Museum, 300002).
 // All values in mm in the space of the node Cover: x to the right, y up, z from its hinge towards the viewer.
 import { WINDOW } from '../../site/js/stroke.js';
-import { NUMBERS_AT, ROTOR_X, WHEEL_AT, TILE, acrossX, lookOf, lying, post, rect, screwAt, shaftX, strap, turned, sleeveX, DOWN } from './kit.mjs';
+import { LAMP_Z, NUMBERS_AT, ROTOR_X, ROW_X, SWITCH_AT, WHEEL_AT, TILE, acrossX, lookOf, lying, post, rect, screwAt, shaftX, strap, turned, sleeveX, DOWN } from './kit.mjs';
 import { circle, merge, move, placed, times, turn } from './shapes.mjs';
 
 const { PI, abs, asin, cos, hypot, sin } = Math;
-export const LAMP_ROWS = [[158, 9], [178, 8], [198, 9]]; // z and number of lamps
-export const LAMPS = LAMP_ROWS.flatMap(([z, count]) => Array.from({ length: count }, (_, i) => [24 * (i - (count - 1) / 2), z]));
+export const LAMPS = [9, 8, 9].flatMap((count, row) => Array.from({ length: count }, (_, i) => [24 * (i - (count - 1) / 2) + ROW_X[row], LAMP_Z[row] + 158]));
 const WHEELS = Object.values(ROTOR_X).map((x) => x + WHEEL_AT), WINDOWS = Object.values(ROTOR_X).map((x) => x + NUMBERS_AT), TOP = 2.6; // the upper face
-const HALF = 127.6, BOLT = [112, 198], CLIP = [103, 178];
+const HALF = 127.6, BOLT = [120.5, LAMP_Z[2] + 158], CLIP = [107, LAMP_Z[1] + 158];
 const DIAL = [60, 118], NUTS = [[102, 108], [102, 126]];
 export const SHIELD = { at: [0, 4.4, 40], x: [-71, 26], depth: 88 };
 export const COVER_GROUPS = {
@@ -49,7 +48,7 @@ export function cover(segments) {
   }), ...[-1, 1].map((s) => lying(rect(s * 126.3 - 1.3, 2, s * 126.3 + 1.3, 214, 0.6), -1.7, 2, { tile: TILE.paint, bevel: 0.3 })));
   // The screws of the hinge and of the lamp mask.
   for (const x of [-105, -63, -21, 21, 63, 105]) steel.push(screwAt([x, TOP, 6.5], '+y', 2, 0.6));
-  for (const [x, z] of [[-12, 168], [12, 188], [-108, 160], [108, 160], [-122, 209], [122, 209]]) steel.push(screwAt([x, TOP, z], '+y', 1.7, 0.5));
+  for (const [x, z] of [[-28, 158.7], [28, 181.3], [-110, 139.5], [110, 139.5], [-110, 199.5], [110, 199.5], ...[-123, -91, -31, 31, 91, 123].map((x) => [x, 210.5])]) steel.push(screwAt([x, TOP, z], '+y', 1.7, 0.5));
 
   // The two screws that hold the cover down, each with a red ring.
   const red = [];
@@ -62,7 +61,7 @@ export function cover(segments) {
   put('Cover', 'fibre', 'Cover_Rings', ...red);
 
   // Clips: two for the shield, two for the filter.
-  for (const [look, shape] of [...clip([-81, 137], [-70, 129.5]), ...clip([36, 137], [25, 129.5]), ...[-1, 1].flatMap((s) => clip([s * (CLIP[0] + 12), CLIP[1]], [s * CLIP[0], CLIP[1]]))]) (look === 'steel' ? steel : nickel).push(shape);
+  for (const [look, shape] of [...clip([-81, 133.5], [-70, 126]), ...clip([36, 133.5], [25, 126]), ...[-1, 1].flatMap((s) => clip([s * (CLIP[0] + 12), CLIP[1]], [s * CLIP[0], CLIP[1]]))]) (look === 'steel' ? steel : nickel).push(shape);
 
   // The switch: a nickel arc with the names of its places, and a black pointer.
   const arc = (from, to, r, n) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return [DIAL[0] + r * cos(a), DIAL[1] - r * sin(a)]; });
@@ -70,7 +69,7 @@ export function cover(segments) {
   put('Cover', 'plate', 'Power_Dial', lying([...arc(a0, a1, 28.5, 64), ...ends(a1, a1).slice(1, -1), ...arc(a1, a0, 18.7, 64), ...ends(a0, a0 + PI).slice(1, -1)], TOP, 0.7, { bevel: 0.2, smooth: true }));
   for (const a of [a0 + 0.03, a1 - 0.03]) steel.push(screwAt([DIAL[0] + 23.6 * cos(a), TOP + 0.7, DIAL[1] - 23.6 * sin(a)], '+y', 1.9, 0.5));
   const pointer = [[-14, -4.8, 1.2], [-14, 4.8, 1.2], [7, 4.8, 1], [16.6, 0, 0.7], [7, -4.8, 1]];
-  put('Cover', 'black', 'Power_Pointer', placed(merge([lying(pointer, 1.4, 6.4, { bevel: 0.9, steps: 3, tile: TILE.bakelite }), placed(turned([[6.4, 0], [6.4, 1.6, 0.3], [0, 1.6]], { segments: 40, tile: TILE.bakelite }), move(0, 0, 0))]), times(move(DIAL[0], TOP, DIAL[1]), turn('y', 0.9))));
+  put('Cover', 'black', 'Power_Pointer', placed(merge([lying(pointer, 1.4, 6.4, { bevel: 0.9, steps: 3, tile: TILE.bakelite }), placed(turned([[6.4, 0], [6.4, 1.6, 0.3], [0, 1.6]], { segments: 40, tile: TILE.bakelite }), move(0, 0, 0))]), times(move(DIAL[0], TOP, DIAL[1]), turn('y', SWITCH_AT))));
   nickel.push(placed(turned([[2.2, 0], [2.2, 0.5, 0.3], [0, 0.6]], { segments: 24, tile: TILE.metal }), move(DIAL[0], TOP + 7.8, DIAL[1])));
 
   // Terminals for a battery outside, one behind the other.
@@ -125,13 +124,13 @@ function shield(put) {
 
 // Seen when the cover is up: the film with the letters is held by a black mask with a collar round each lamp.
 function underside(put, segments) {
-  const width = 107, from = 147.2, to = 208.8;
+  const width = 111, from = 136.7, to = 203.3;
   put('Cover', 'sheet', 'Letter_Film', lying(rect(-width, from, width, to, 1), -0.5, 0.4, { bevel: 0.1, tile: TILE.bakelite }));
   put('Cover_Inside', 'cream', 'Film_Back', lying(rect(-width, from, width, to, 1), -0.8, 0.3, { bevel: 0.05, tile: TILE.bakelite }));
   put('Cover_Inside', 'paint', 'Lamp_Mask', lying(rect(-width, from, width, to, 1), -2, 1.2, { bevel: 0.2, steps: 1, tile: TILE.paint, holes: LAMPS.map((p) => ringAt(p, 8.9, 24)) }));
   // Below the switch a disc that turns its contact, and the ends of screws.
   const disc = placed(turned([[0, -5], [9, -5, 0.4], [9, -3.4, 0.4], [3, -3.2, 0.3], [3, 0.5]], { segments: 40, tile: TILE.metal, grain: 'flat' }), move(DIAL[0], 0, DIAL[1]));
-  const ends = [[-104, 149.6], [104, 149.6], [-104, 206.4], [104, 206.4], [-12, 168], [12, 188]].map(([x, z]) => [x, z, -2]).concat([[-81, 137, 0], [36, 137, 0], [-115, 178, 0], [115, 178, 0], ...NUTS.map((p) => [...p, 0])]);
+  const ends = [[-109, 139.1], [109, 139.1], [-109, 200.9], [109, 200.9], [-28, 158.7], [28, 181.3]].map(([x, z]) => [x, z, -2]).concat([[-81, 133.5, 0], [36, 133.5, 0], [-CLIP[0] - 12, CLIP[1], 0], [CLIP[0] + 12, CLIP[1], 0], ...NUTS.map((p) => [...p, 0])]);
   const nut = turned([[0, -1.7], [2.2, -1.7, 0.3], [2.4, 0.2]], { segments: 6, tile: TILE.metal });
   put('Cover_Inside', 'steel', 'Cover_Inside_Steel', disc, ...ends.map(([x, z, y]) => placed(nut, move(x, y, z))));
   // The warning about the size of the lamps.

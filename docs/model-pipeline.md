@@ -10,8 +10,8 @@ Measured on the files with `node check.mjs desktop mobile`, unless marked otherw
 
 | | Source | Phone | Computer | Closed case |
 | --- | --- | --- | --- | --- |
-| File | 13.26 MB | 5.83 MB | 23.08 MB, 23.99 with levels | 0.23 MB |
-| Triangles drawn | 613,190 | 362,412 | 1,527,833 | 31,968 |
+| File | 13.26 MB | 5.83 MB | 23.08 MB, 23.98 with levels | 0.23 MB |
+| Triangles drawn | 613,190 | 362,412 | 1,530,479 | 31,968 |
 | Draw commands, model only | 222 | 57 | 102 | 4 |
 | Textures | 12 | 17 | 24 | 3 |
 | Memory for textures (calculated) | about 820 MB | 14 MB | 70 MB | 4 MB |
@@ -55,6 +55,7 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 - **Looks checked against photographs of a real Enigma I** ([Crypto Museum](https://www.cryptomuseum.com/crypto/enigma/i/)): number rings of nickel silver with black figures, aluminium thumbwheels, black ratchets, a metal reflector with a red B, engraved and filled with paint, plain lamp windows without bright rims, flat white bulbs on a red-brown board, wrinkle paint. The photographs were only looked at; nothing of them is in the files.
 - **Rotors in the order of the real machine:** number ring, bare drum with the red triangle, thumbwheel, ratchet. The source has the ring on the right. The cover is redrawn to match: windows 6.75 mm left of the middle of each rotor, slots 8.4 mm right of it.
 - **The rotors stand 28 mm apart**, measured on photographs from above; the source had 38 mm and wide gaps. All widths come from `ROTOR_X` and `SIDES` in `kit.mjs`. The reflector, the entry disc, the stepping mechanism, the shield, the battery box and the switch moved with them.
+- **Keys and lamps stand in rows 22.5 mm apart, each 4 mm further left than the row behind it** (`KEY_Z`, `LAMP_Z`, `ROW_X` in `kit.mjs`), measured on photographs from above and corrected by the roundness of the keys in the picture. The source had 20 mm and P straight below Q. On the plugboard P does stand below Q.
 - **The front hangs on a piano hinge along its whole lower edge**, as in the photographs. The source had it on loose rails. The node `Case_Flap` now sits on the pin of the hinge.
 - **The case stands flat on the table.** The four feet of the source are gone, the photographs show none; the lowest point is y = 0.
 - **Boards show rings and pores where they are cut**, on the finger joints too. The grain of a board runs along its length; faces across it get `Enigma_EndGrain`.
@@ -85,7 +86,7 @@ The site finishes the look in `site/js/surface.js`: it mixes in worn edges and d
 
 ## A press of a key
 
-`keyStroke(t, z)` in `site/js/stroke.js` gives every angle for `t` from 0 to 1; `z` is the row of the key (78, 98, 118). The parts are drawn from the same numbers, so pawl and tooth meet.
+`keyStroke(t, z)` in `site/js/stroke.js` gives every angle for `t` from 0 to 1; `z` is the row of the key (66, 88.5, 111). The parts are drawn from the same numbers, so pawl and tooth meet.
 
 - A key first closes a gap of 1 mm to the frame, then pushes it down by 4.6°. The rows go down by 8.2, 9.8 and 11.4 mm.
 - The right pawl takes its rotor at every press. The others slide on the rim of the rotor to their right (`slide`) and take a tooth only over its notch (`pawl`); then that right neighbour moves along too, which is the double step.
