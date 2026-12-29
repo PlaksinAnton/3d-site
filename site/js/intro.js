@@ -18,7 +18,8 @@ export function introLevels({ dark, lamp }) {
   return {
     lamp: glow,
     // Never quite zero: the outline of the case is there in the first frame.
-    back: (0.55 + 0.45 * ramp(0, 0.8, dark)) * (1 - 0.75 * ramp(0.17, 1.2, lamp)),
+    cold: (0.55 + 0.45 * ramp(0, 0.8, dark)) * (1 - 0.75 * ramp(0.17, 1.2, lamp)),
+    side: ramp(0.17, 1.2, lamp), // how far it has moved from behind to the side
     dust: 0.55 * ramp(0.17, 1.4, lamp),
     room: ramp(0.2, 1.6, lamp),
   };

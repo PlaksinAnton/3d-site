@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export function createStandIn() {
-  const material = new THREE.MeshStandardMaterial({ color: 0x4f4030, roughness: 0.6 });
+  const material = new THREE.MeshPhysicalMaterial({ color: 0x4f4030, roughness: 0.6, specularIntensity: 0.45 });
   const group = new THREE.Group();
   const box = (width, height, depth, x, y, z) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);

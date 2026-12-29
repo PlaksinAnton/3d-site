@@ -1,9 +1,11 @@
 // The dark room around the machine: a plank table, one lamp above it, a light behind,
 // a blurred dugout in the distance and dust in the air.
 import * as THREE from 'three';
+import { varnish } from './surface.js';
 import { createTable } from './table.js';
 
 const DUST_COUNT = 260;
+const COLD = { strength: 1.9, behind: new THREE.Vector3(-0.5, 0.3, -1), side: new THREE.Vector3(1, 0.4, -0.4) };
 
 function seeded(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -147,16 +149,15 @@ export function createRoom(scene, renderer) {
   lamp.shadow.bias = -0.0004;
   lamp.shadow.radius = 5;
 
-  // Cold light from far behind the scene. It has no visible source: only edges catch it.
-  const back = new THREE.DirectionalLight(0xb9c4cc, 0);
-  back.position.set(-0.5, 0.3, -1);
-  const backSide = new THREE.DirectionalLight(0xb9c4cc, 0);
-  backSide.position.set(1, 0.22, -0.55);
+  // Cold light from far away. It has no visible source: only edges catch it. Before the lamp goes on it comes
+  // from behind the closed case and draws its outline. The open lid would stand in its way there, and it casts
+  // no shadow, so while the lamp warms up it moves to the side, where nothing is between it and the machine.
+  const cold = new THREE.DirectionalLight(0xb9c4cc, 0);
 
   const backdrop = createBackdrop();
   const dust = createDust();
   const table = createTable();
-  scene.add(table.group, lamp, lamp.target, back, backSide, backdrop, dust);
+  scene.add(table.group, lamp, lamp.target, cold, backdrop, dust);
 
   let roomLevel = 0;
   let fill = 0;
@@ -165,10 +166,11 @@ export function createRoom(scene, renderer) {
   return {
     moveDust: dust.userData.move,
     // Every level is 0..1.
-    setLevels({ lamp: lampLevel, back: backLevel, room, dust: dustLevel }) {
+    setLevels({ lamp: lampLevel, cold: coldLevel, side, room, dust: dustLevel }) {
       lamp.intensity = 11 * lampLevel;
-      back.intensity = 1.9 * backLevel;
-      backSide.intensity = 1.3 * backLevel;
+      cold.intensity = COLD.strength * coldLevel;
+      cold.position.lerpVectors(COLD.behind, COLD.side, side);
+      varnish.value = THREE.MathUtils.lerp(0.45, 1, side);
       backdrop.material.color.setScalar(room);
       roomLevel = room;
       showFill();

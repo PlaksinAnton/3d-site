@@ -15,6 +15,10 @@ const WORN = {
   Enigma_Wood: { color: 0xb98a55, metal: 0, rough: 0.6, from: 0.40, to: 0.85, dirt: 0.65 },
 };
 
+// How much the varnish of the case shines. In the cold light before the lamp goes on its full shine would
+// be the one white spot in a dark room.
+export const varnish = { value: 1 };
+
 export function addWear(material) {
   const look = WORN[material.userData.wear];
   if (!look || !material.aoMap || !material.roughnessMap) return;
@@ -22,7 +26,15 @@ export function addWear(material) {
   const { r, g, b } = new THREE.Color(color ?? 0xffffff);
   const vec = (...v) => `vec3(${v.map((n) => n.toFixed(4)).join(', ')})`;
   const num = (n) => n.toFixed(3);
+  const varnished = material.userData.wear === 'Enigma_Wood';
   material.onBeforeCompile = (shader) => {
+    if (varnished) {
+      shader.uniforms.varnish = varnish;
+      shader.fragmentShader = `uniform float varnish;\n${shader.fragmentShader}`.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= varnish;
+        material.specularColorBlended *= varnish;
+        material.specularF90 *= varnish;`);
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 wearAt = texture2D(aoMap, vAoMapUv).rgb;

@@ -20,7 +20,7 @@ Stage 3: the real model, compressed. `site/` runs as it is; `npm run build` make
 | `site/js/stroke.js` | Geometry of a press, shared with `tools/model/`. |
 | `site/js/layout.js` | The three rows of letters, the same for keys, lamps and plugs. |
 | `site/js/lamp-glow.js` | The lamp that is lit: glass, letter and a little light around, in the shaders. |
-| `site/js/room.js` | Lamp, cold light from behind, reflections, blurred room, dust. |
+| `site/js/room.js` | Lamp, one cold light (behind the closed case before the lamp goes on, then to the right side, because the open lid would block it: Antony, 29 December 2026), reflections, blurred room, dust. |
 | `site/js/table.js` | Table of seven planks with frame and legs, floor, dark contact line under the case. |
 | `site/js/hit-areas.js` | Simple boxes for taps and hidden points, instead of testing every triangle. |
 | `site/js/materials.js` | Look of the model's materials, by name. |
