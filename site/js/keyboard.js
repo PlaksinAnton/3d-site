@@ -5,7 +5,7 @@ import { KEY_Z, LETTERS, keyPlace, placeOf, readRows } from './layout.js';
 import { createLampGlow } from './lamp-glow.js';
 import { keyStroke } from './stroke.js';
 
-const STRIP_ROOT = { y: 0.038, back: 0.026 }; // the strip turns about a point behind its key, see tools/model/keyboard.mjs
+const STRIP_ROOT = { y: 0.038, back: 0.029 }; // the strip turns about a point behind its key, see tools/model/keyboard.mjs
 const DOWN = 1 / 0.1; // full strokes per second
 const UP = 1 / 0.14;
 const REACH = 0.2; // the frame has to come back up to here before it can push again
