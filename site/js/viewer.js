@@ -700,18 +700,19 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     setMachine,
     setQuality,
     easing: () => easing,
+    prepare: () => renderer.compileAsync(scene, camera),
     // Milliseconds the graphics card needs for one picture as in movement. Waits for it, so only for moments of rest.
     costOfFrame(pictures = 2) {
       const gl = renderer.getContext();
       full = false;
       setDensity(Math.min(density, easing.density));
       chooseLevels();
-      let start;
-      for (let i = 0; i <= pictures; i++) {
-        if (i === 1) start = performance.now(); // the first one only empties the queue
-        renderer.render(scene, camera);
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      }
+      const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      renderer.render(scene, camera); // empties the queue and wakes the graphics card
+      finish();
+      const start = performance.now();
+      for (let i = 0; i < pictures; i++) renderer.render(scene, camera);
+      finish();
       invalidate();
       return (performance.now() - start) / pictures;
     },

@@ -132,3 +132,12 @@ npm install && npm run build && npm run measure                   # after
 ```
 
 Frame rate has to be measured on a real device: open the page, menu, "Measure performance", Start. Both versions run the same test.
+
+## Light (29 December 2026)
+
+realme C85, build 2d68ea8: 25 fps, slowest 1% 10 fps, canvas 540 × 844. One picture at density 2, with waiting for the graphics card: 117 ms; at half the density 75; rougher shapes 114; no table 107; table without light 100; machine without light 62. The rows were measured one after the other while the phone may still have been speeding up, so the last ones may flatter. In movement density is 1.5 and the phone prepares the next picture while the card still draws, hence 40 ms per picture and not 117.
+
+- **No double work** (`lean.js`, `surface.js`): roughness, metal and wear were read two or three times per pixel, five shadow samples each turned by their own sine and cosine, lights behind a surface were calculated in full. On the build machine 606 → 541 ms, same picture (0.001–0.009% of the pixels differ by more than 12 of 255).
+- **Tried and dropped: the two lights behind painted into the reflections.** 540 → 529 ms, but 4.5% of the pixels at home view differ visibly.
+- **Highlights cannot be painted into the textures**: they move with the camera.
+- "Measure performance" now warms the phone up first, leaves out one kind of work at a time (shadows, lights, reflections, relief, slanted textures) and repeats the first row at the end as a check.

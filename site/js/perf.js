@@ -28,7 +28,7 @@ export async function measure(viewer, watch) {
   const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
   const { calls, triangles, textureBytes, fileBytes, readyAfter } = counters(viewer);
   const { width, height } = viewer.renderer.domElement;
-  const limits = findLimit(viewer, Math.min(20, Math.max(3, Math.round(300 / mean(gaps)))));
+  const limits = await findLimit(viewer, Math.min(20, Math.max(3, Math.round(300 / mean(gaps)))));
   const megabytes = (bytes) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 0)} MB`;
   return [
     ['Average frame rate', `${Math.round(1000 / mean(gaps))} fps`],
@@ -50,41 +50,73 @@ export async function measure(viewer, watch) {
   ];
 }
 
-// What makes one picture expensive? Draws it with less of one kind of work at a time and waits for the
-// graphics card each time. The last two show what light painted into the textures would bring at most.
-function findLimit(viewer, pictures) {
+// What makes one picture expensive? Draws it with one kind of work left out at a time, as in movement.
+// The first and the last row are the same picture: if they differ, the phone changed its pace meanwhile.
+async function findLimit(viewer, pictures) {
   const usual = viewer.easing();
   const scene = sceneOf(viewer);
-  const [table, machine] = ['Table', 'Enigma'].map((name) => scene.getObjectByName(name));
+  const machine = scene.getObjectByName('Enigma');
+  const meshes = [];
+  const lights = [];
+  scene.traverse((object) => {
+    if (object.isMesh) meshes.push(object);
+    if (object.isLight) lights.push(object);
+  });
+  const materials = [...new Set(meshes.map(({ material }) => material))].filter((material) => material.isMeshStandardMaterial);
   const rows = [];
-  const cost = (name, easing = {}) => {
-    viewer.setQuality({ easing: { density: 2, miss: 0.4, ...easing } });
+  // `change` returns what puts everything back.
+  const cost = async (name, change = () => () => {}) => {
+    const undo = change();
+    await viewer.prepare(); // the programs without that work
+    await new Promise(requestAnimationFrame);
     rows.push([name, `${viewer.costOfFrame(pictures).toFixed(1)} ms`]);
+    undo();
   };
-  // The same picture on the same shape, without light, shadow and reflections.
-  const unlit = (root, name) => {
-    const old = new Map();
-    root.traverse((mesh) => {
-      if (!mesh.isMesh || mesh.material.transparent) return;
-      const { map, color } = mesh.material;
-      old.set(mesh, mesh.material);
-      mesh.material = new MeshBasicMaterial({ map, color });
+  const swap = (objects, key, value) => () => {
+    const old = objects.map((object) => object[key]);
+    const set = (values) => objects.forEach((object, i) => {
+      object[key] = values[i];
+      if (object.isMaterial) object.needsUpdate = true;
     });
-    cost(name);
-    for (const [mesh, material] of old) {
-      mesh.material.dispose();
-      mesh.material = material;
+    set(objects.map((object, i) => (typeof value === 'function' ? value(object, old[i]) : value)));
+    return () => set(old);
+  };
+  const easing = (change) => () => {
+    viewer.setQuality({ easing: { ...usual, ...change } });
+    return () => viewer.setQuality({ easing: usual });
+  };
+  // Pictures seen at a slant are read in up to eight places for each pixel.
+  const slant = (level) => {
+    const { renderer } = viewer;
+    const gl = renderer.getContext();
+    const extension = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (!extension) return;
+    for (const map of new Set(materials.flatMap((material) => [material.map, material.normalMap, material.roughnessMap, material.aoMap]))) {
+      const picture = map && renderer.properties.get(map).__webglTexture;
+      if (!picture) continue;
+      renderer.state.bindTexture(gl.TEXTURE_2D, picture);
+      gl.texParameterf(gl.TEXTURE_2D, extension.TEXTURE_MAX_ANISOTROPY_EXT, level ?? map.anisotropy);
     }
   };
-  cost('One picture takes');
-  cost('· at half the density', { density: 1, miss: 0.2 }); // the same shapes
-  cost('· with rougher shapes', { miss: 0.8 });
-  table.visible = false;
-  cost('· without the table');
-  table.visible = true;
-  unlit(table, '· light baked on the table');
-  unlit(machine, '· light baked on the machine');
-  viewer.setQuality({ easing: usual });
+
+  viewer.costOfFrame(pictures * 3); // the graphics card needs a moment to reach its full pace
+  await cost('One picture takes');
+  await cost('· at half the density', easing({ density: usual.density / 2, miss: usual.miss / 2 })); // the same shapes
+  await cost('· with rougher shapes', easing({ miss: 20 }));
+  await cost('· without shadows', swap(meshes, 'receiveShadow', false));
+  await cost('· without the lights behind', swap(lights.filter((light) => light.isDirectionalLight), 'visible', false));
+  await cost('· without the lamp as well', swap(lights, 'visible', false));
+  await cost('· without reflections', swap([scene], 'environment', null));
+  await cost('· without fine relief', swap(materials, 'normalMap', null));
+  await cost('· with simpler textures', () => { slant(1); return slant; });
+  await cost('· machine without any light', () => {
+    const lit = [];
+    machine.traverse((mesh) => { if (mesh.isMesh && !mesh.material.transparent) lit.push(mesh); });
+    const undo = swap(lit, 'material', (mesh, { map, color }) => new MeshBasicMaterial({ map, color }))();
+    const plain = lit.map(({ material }) => material);
+    return () => { undo(); plain.forEach((material) => material.dispose()); };
+  });
+  await cost('One picture once more');
   return rows;
 }
 
