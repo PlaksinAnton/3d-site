@@ -14,8 +14,10 @@ const PROFILES = {
 };
 const kind = (file) => (/\.glb$|table-/.test(file) ? 'model' : /basis|draco/i.test(file) ? 'decoders' : 'page');
 
-// The same counting code for every version of the site, whatever its files are called.
-const perf = `data:text/javascript,${encodeURIComponent(await readFile(new URL('../site/js/perf.js', import.meta.url), 'utf8'))}`;
+// The same counting code for every version of the site, whatever its files are called. Counting needs no
+// three.js, which a built site does not offer under that name.
+const source = await readFile(new URL('../site/js/perf.js', import.meta.url), 'utf8');
+const perf = `data:text/javascript,${encodeURIComponent(source.replace(/^import .* from 'three';$/m, ''))}`;
 const results = {};
 for (const [name, profile] of Object.entries(PROFILES)) {
   const sent = {};

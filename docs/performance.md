@@ -164,4 +164,34 @@ About 27 ms do not depend on the light, so the next step was the shapes:
 - The spare lamps in the lid share their shape with the lamps under the cover, so `seen.mjs` now looks at them on purpose. Without that they lost their fronts.
 - Against the build before, 0.009% of the pixels at home view differ by more than 12 of 255, none at the other six views.
 - `levels.mjs` now removes the empty meshes that earlier runs left in the files.
-- The gain on the phone is not measured yet.
+
+### Fourth measurement and where this ends (29 December 2026)
+
+realme C85, build 9e4f15c: 38 fps, slowest 1% 17 fps, one picture 44.7 ms at the start and 38.8 at the end; half the density 28.8; rougher shapes 44.0; no shadows 37.8; no lights behind 40.3; no lamp either 27.3; no reflections 35.7; no relief 38.8; simpler textures 44.7; machine without light 25.4. Ready after 8.7 s (downloaded by 5.7), full detail after 16.2 s: the minute-long download did not come back.
+
+- Against 7b46d59 (36 fps, 20, 45 ms) this is within the scatter: the same picture differs by 6 ms inside one run. Leaving out the hidden lamps did not help measurably here, and rougher shapes would not either.
+- "Slowest 1%" is the mean of one or two pictures out of about 160, so 17 and 20 say the same.
+- A quarter of the pixels takes 28.8 ms, so roughly 24 ms do not depend on the number of pixels (calculated). Shapes are not the reason; what is has not been found.
+- No single kind of work is left whose removal would bring much without being seen. More speed on this phone would cost sharpness, reflections or the lamp's light.
+
+realme C85 on the same canvas, 540 × 844, over the day (the 117 ms were taken at density 2, the others at 1.5):
+
+| Build | Average | Slowest 1% | One picture |
+| --- | --- | --- | --- |
+| 2d68ea8 | 25 fps | 10 fps | 117 ms (density 2) |
+| d67be15 | 26 fps | 10 fps | 70–74 ms |
+| 7b46d59 | 36 fps | 20 fps | 45 ms |
+| 9e4f15c | 38 fps | 17 fps | 39–45 ms |
+
+Counted on the build machine with `npm run measure`, same build, phone and computer alike (`docs/measurements/after.json`):
+
+| | Before | Now, full quality |
+| --- | --- | --- |
+| Triangles per frame while turning | 1,843,000 | 172,000 |
+| Draw calls per frame while turning | 672 | 89 |
+| Triangles while a part moves, with shadows | 1,843,000 | 311,000 |
+| Texture memory (calculated) | 829 MB | 221 MB |
+| Download until the case opens | 13.8 MB | 12.0 MB |
+| Whole download | 13.8 MB | 32.0 MB |
+
+The whole download grew because the model was made anew in far more detail; the larger part arrives after the case is open.
