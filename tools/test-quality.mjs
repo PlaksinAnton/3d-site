@@ -60,14 +60,26 @@ test('a very slow device takes two steps at once', async () => {
   const { changes, play, watch } = setUp();
   await play(15, 2.7);
   assert.equal(changes.length, 1);
-  assert.equal(changes[0].easing.density, 1.15);
+  assert.equal(changes[0].easing.density, 1.5);
   assert.equal(watch.level(), 2);
 });
 
-test('shadows and dust go last', async () => {
+test('the density in movement never falls below 1.5', async () => {
   const { changes, play } = setUp({ ...START, shadows: 'high' });
-  for (const rate of [23, 25, 27, 29, 31, 33]) await play(rate, 2.5);
-  assert.deepEqual(changes.map((change) => Object.keys(change)[0]), ['easing', 'easing', 'easing', 'shadows', 'effects']);
+  for (const rate of [23, 27, 31, 36]) await play(rate, 2.5);
+  assert.deepEqual(changes.map((change) => change.easing.density), [2, 1.5]);
+});
+
+test('a slow device is known before the first turn and keeps its cuts if they help', async () => {
+  const { changes, play, watch } = setUp();
+  watch.begin(60);
+  await play(30, 8);
+  assert.equal(changes.length, 1);
+  assert.equal(watch.level(), 2);
+  const quick = setUp();
+  quick.watch.begin(12);
+  await quick.play(60, 3);
+  assert.deepEqual(quick.changes, []);
 });
 
 test('if nothing helps, the better picture comes back', async () => {

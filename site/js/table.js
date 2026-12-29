@@ -198,7 +198,7 @@ function createFloor() {
   const floor = new THREE.Mesh(geometry, material);
   floor.position.y = FLOOR;
   floor.receiveShadow = true;
-  floor.renderOrder = -1; // right after the backdrop it fades into
+  floor.renderOrder = -1; // the first of the transparent things
   return floor;
 }
 

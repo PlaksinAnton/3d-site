@@ -22,6 +22,51 @@ export function readLevels([machine, ...others]) {
   });
 }
 
+// Puts the points that the lightest level needs first, then those the next one adds, and so on. A level then
+// reads one short stretch of memory; otherwise its points lie scattered among the many that only the full
+// shape has. Done here because a file in this order is a twentieth larger. `rest` is awaited now and then,
+// so that the picture does not stop meanwhile.
+export async function orderPoints(scenes, rest) {
+  const groups = []; // geometries that share points, or a part of them such as the normals
+  const known = new Set();
+  for (const scene of scenes) {
+    scene.traverse(({ geometry }) => {
+      if (!geometry?.index || known.has(geometry)) return;
+      known.add(geometry);
+      const group = { geometries: [geometry], attributes: new Set(Object.values(geometry.attributes)) };
+      for (const other of groups.filter(({ attributes }) => [...attributes].some((one) => group.attributes.has(one)))) {
+        group.geometries.push(...other.geometries);
+        for (const one of other.attributes) group.attributes.add(one);
+        groups.splice(groups.indexOf(other), 1);
+      }
+      groups.push(group);
+    });
+  }
+  let start = performance.now();
+  for (const { geometries, attributes } of groups) {
+    const buffers = [...new Set([...attributes].map((one) => one.data ?? one))];
+    const { count } = [...attributes][0];
+    if (geometries.length < 2 || buffers.some((buffer) => buffer.count !== count)) continue;
+    const indices = [...new Set(geometries.map(({ index }) => index))].sort((a, b) => a.count - b.count);
+    const place = new Uint32Array(count); // 0: not needed yet
+    let next = 0;
+    for (const { array } of indices) for (const point of array) if (!place[point]) place[point] = ++next;
+    for (let i = 0; i < count; i++) if (!place[i]) place[i] = ++next;
+    for (const { array } of indices) for (let i = 0; i < array.length; i++) array[i] = place[array[i]] - 1;
+    for (const { array } of buffers) {
+      const width = array.length / count;
+      const old = array.slice();
+      for (let i = 0; i < count; i++) {
+        const to = (place[i] - 1) * width;
+        for (let k = 0; k < width; k++) array[to + k] = old[i * width + k];
+      }
+    }
+    if (performance.now() - start < 6) continue;
+    await rest();
+    start = performance.now();
+  }
+}
+
 // What lies on the outside is drawn first, then the graphics card skips everything hidden behind it.
 // Whatever has no number, the table and the room, comes last.
 const OUTSIDE = [[/^(Cover|Key)$/, -3], [/^(Body|Case)/, -2], [/./, -1]];

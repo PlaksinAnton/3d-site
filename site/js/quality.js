@@ -30,21 +30,22 @@ const USEFUL = 1.1; // a full set of cuts must bring at least this much speed
 
 const EASING = { density: 2, miss: 0.4 }; // the start on every device, as in viewer.js
 
-// Only movement gets cheaper: its density, how many pixels its shapes may be off (levels.js), and no
-// dust drifting afterwards. At rest the picture stays as sharp as ever. Shadows and dust go last.
-export function qualitySteps({ shadows, effects }) {
-  const steps = [
+// Only movement gets cheaper: how many pixels its shapes may be off (levels.js), no dust drifting
+// afterwards, and a little density. At rest the picture stays as sharp as ever. Density stops at 1.5:
+// below that the movement was a blur (Antony, 29 December 2026). Shadows are not cut, because turning
+// the camera does not draw them anew.
+export function qualitySteps() {
+  return [
+    { easing: { density: 2, miss: 0.8, still: true } },
     { easing: { density: 1.5, miss: 1, still: true } },
-    { easing: { density: 1.15, miss: 2, still: true } },
-    { easing: { density: 0.9, miss: 4, still: true } },
   ];
-  if (shadows === 'high') steps.push({ shadows: 'low' });
-  if (effects) steps.push({ effects: false });
-  return steps;
 }
 
-export function watchQuality(viewer, start) {
-  const steps = qualitySteps(start);
+// Steps for a device that needs this many ms to draw one picture, tried out before anybody turns the machine.
+const stepsFor = (cost) => (cost > 1000 / VERY_SLOW ? 2 : cost > 1000 / SLOW ? 1 : 0);
+
+export function watchQuality(viewer) {
+  const steps = qualitySteps();
   const all = steps.length;
   let paused = false;
   let settled = false;
@@ -53,6 +54,7 @@ export function watchQuality(viewer, start) {
   let frames = 0;
   let slowWindows = 0;
   let firstRate = 0;
+  let known = false; // that the graphics card is the slow part
 
   const restart = () => { last = spent = frames = slowWindows = 0; };
   // Resizing the canvas clears it, so this must not happen between drawing and showing a frame.
@@ -81,15 +83,21 @@ export function watchQuality(viewer, start) {
     else {
       viewer.frameListeners.delete(listen);
       // Nothing helped: the limit is elsewhere, for example a phone in power saving mode. Keep the better picture.
-      if (rate < firstRate * USEFUL) {
+      if (!known && rate < firstRate * USEFUL) {
         steps.push({}); // tells `level` that nothing is cut
-        apply({ easing: EASING, shadows: start.shadows, effects: start.effects });
+        apply({ easing: EASING });
       }
     }
   };
   viewer.frameListeners.add(listen);
 
   return {
+    // Otherwise the first turns of a slow device stutter until enough of them were judged.
+    begin(cost) {
+      if (steps.length < all || !stepsFor(cost)) return;
+      known = true;
+      apply(Object.assign({}, ...steps.splice(0, stepsFor(cost))));
+    },
     steps: all,
     // How many of the steps were taken.
     level: () => (viewer.frameListeners.has(listen) || !steps.length ? all - steps.length : 0),

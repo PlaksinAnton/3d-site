@@ -113,7 +113,7 @@ async function set3DUp() {
   viewer.setQuality(quality);
   giveRenderer(viewer.renderer);
   if (quality.saving !== false) {
-    watch = watchQuality(viewer, quality);
+    watch = watchQuality(viewer);
     watch.pause(true); // until the first intro is over
   }
 
@@ -123,6 +123,7 @@ async function set3DUp() {
   machineReady = machineFile.then((root) => viewer.setMachine(root, { light: inTwoSteps })).then(() => {
     shownBytes = 1;
     performance.mark('model-ready');
+    watch?.begin(viewer.costOfFrame()); // the case is still closed and nothing moves
   });
   machineReady.catch(giveUp3D);
   // The full version follows and is unpacked only after the intro, so that the case opens smoothly.

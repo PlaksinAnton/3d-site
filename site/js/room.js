@@ -62,7 +62,7 @@ function createBackdrop() {
     new THREE.SphereGeometry(14, 40, 24),
     new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, toneMapped: false, depthWrite: false }),
   );
-  backdrop.renderOrder = -2;
+  backdrop.renderOrder = 1; // after everything solid, so only what stays visible is painted
   return backdrop;
 }
 

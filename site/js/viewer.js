@@ -23,7 +23,9 @@ const DRIFT = 30; // while only the dust moves
 const MOVING_DENSITY = 2;
 const UPLOAD = 4e6; // bytes of textures per frame
 const REHEARSAL_MS = 6; // spent on it in one frame
+const [SWIPE, REST] = [1300, 500]; // ms: how the performance test turns the machine
 const CALM = 120; // ms without movement before the full density comes back
+const CALM_SLOW = 700; // on slow devices, where that heavy picture would hold up the next turn
 const GLIDE = { seconds: 0.1, fastest: 4, memory: 80 }; // how long, radians per second, ms of the drag that count
 const ROTOR_VIEW = { target: new THREE.Vector3(-0.022, 0.09, -0.07), theta: 0.25, phi: 0.72, distance: 0.42 };
 
@@ -276,7 +278,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     updateIntro(dt);
     updateFlight(dt);
     updateGlide(dt);
-    if (spin) spin(time);
+    const spun = spin ? spin(time) : false;
     const moving = machine.update(reducedMotion.matches ? 10 : dt);
     if (machine.moved || modelChanged) {
       renderer.shadowMap.needsUpdate = true;
@@ -287,15 +289,15 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     const turned = controls.update() || viewMoved;
     viewMoved = false;
     // Dust hangs still at rest, so an idle page draws nothing.
-    dustTime = moving || turned || flight || spin || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
+    dustTime = moving || turned || flight || spun || intro ? DUST_SETTLES : Math.max(0, dustTime - dt);
     if (reducedMotion.matches && !intro) dustTime = 0;
     if (!effects) dustTime = 0;
-    if (easing.still && !moving && !turned && !flight && !spin && !intro) dustTime = 0;
+    if (easing.still && !moving && !turned && !flight && !spun && !intro) dustTime = 0;
     if (dustTime) room.moveDust(dt * Math.min(1, dustTime / DUST_SETTLES));
-    const busy = Boolean(moving || turned || flight || glide || spin || intro);
+    const busy = Boolean(moving || turned || flight || glide || spun || intro);
     if (busy || trail) busyTime = time; // a resting finger may move again at any moment
     drifting = !busy && !trail;
-    setDensity(saving && time - busyTime < CALM ? Math.min(density, easing.density) : density);
+    setDensity(saving && time - busyTime < (easing.still ? CALM_SLOW : CALM) ? Math.min(density, easing.density) : density);
     chooseLevels();
     if (rehearsal) rehearseNext();
     renderer.render(scene, camera);
@@ -695,6 +697,20 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
     setMachine,
     setQuality,
     easing: () => easing,
+    // Milliseconds the graphics card needs for one picture as in movement. Waits for it, so only for moments of rest.
+    costOfFrame(pictures = 2) {
+      const gl = renderer.getContext();
+      setDensity(Math.min(density, easing.density));
+      chooseLevels();
+      let start;
+      for (let i = 0; i <= pictures; i++) {
+        if (i === 1) start = performance.now(); // the first one only empties the queue
+        renderer.render(scene, camera);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      }
+      invalidate();
+      return (performance.now() - start) / pictures;
+    },
     // Shows one frozen moment of the intro, for tuning it.
     previewIntro(dark, lamp = 0, open = 0) {
       if (!intro) this.playIntro();
@@ -771,7 +787,7 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
       changed();
     },
     // One even turn, used by the performance test. Resolves when it is over or cancelled.
-    spinOnce(seconds) {
+    spinOnce(seconds, { swipes = false } = {}) {
       return new Promise((resolve) => {
         // Always the same picture: open case, home view. Otherwise two runs cannot be compared.
         machine.set('cover', false);
@@ -781,11 +797,21 @@ export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, 
         changed();
         const view = { ...HOME, distance: homeDistance() };
         let start = 0;
+        let turned = 0; // ms
+        let before = 0; // null at rest
         spin = (time) => {
           start ||= time;
-          const t = Math.min(1, (time - start) / (seconds * 1000));
-          place({ ...view, theta: view.theta + t * Math.PI * 2 });
-          if (t === 1) { spin = null; resolve(); }
+          // `swipes`: as a finger does it, with a rest after each turn. Returns true while it turns.
+          const phase = (time - start) % SWIPE;
+          const resting = swipes && phase < REST;
+          if (resting && before !== null) setTimeout(invalidate, REST - phase); // the page may stop drawing until then
+          if (!resting) {
+            turned += time - (before || time);
+            place({ ...view, theta: view.theta + Math.min(1, turned / (seconds * 1000)) * Math.PI * 2 });
+          }
+          before = resting ? null : time;
+          if (turned >= seconds * 1000) { spin = null; resolve(); }
+          return !resting;
         };
         invalidate();
       });

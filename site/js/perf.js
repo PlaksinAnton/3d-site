@@ -1,28 +1,34 @@
 // Local performance test for comparing the site before and after optimisation.
-// The same file runs in before/ and in site/. Nothing is sent anywhere.
-const SECONDS = 6;
+// before/ has its own, older copy. Nothing is sent anywhere.
+import { MeshBasicMaterial } from 'three';
+
+const SECONDS = 6; // of turning, in short swipes as with a finger
 
 // `watch` is the one from quality.js. It may first find the quality that suits the device.
 export async function measure(viewer, watch) {
   if (watch) {
     watch.pause(false);
-    await viewer.spinOnce(SECONDS);
+    await viewer.spinOnce(SECONDS, { swipes: true });
     watch.pause(true);
   }
-  const times = [];
-  const collect = (time) => times.push(time);
+  const gaps = []; // between the pictures of one swipe
+  let last = 0; // 0 at rest
+  const collect = (time, busy) => {
+    if (busy && last) gaps.push(time - last);
+    last = busy ? time : 0;
+  };
   const timer = timeGraphics(viewer.renderer);
   viewer.frameListeners.add(collect);
-  await viewer.spinOnce(SECONDS);
+  await viewer.spinOnce(SECONDS, { swipes: true });
   viewer.frameListeners.delete(collect);
   const graphics = await timer.stop();
 
-  const gaps = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => b - a);
+  gaps.sort((a, b) => b - a);
   const slowest = gaps.slice(0, Math.max(1, Math.round(gaps.length / 100)));
   const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
   const { calls, triangles, textureBytes, fileBytes, readyAfter } = counters(viewer);
   const { width, height } = viewer.renderer.domElement;
-  const limits = 1000 / mean(gaps) < 40 ? await findLimit(viewer) : [];
+  const limits = findLimit(viewer, Math.min(20, Math.max(3, Math.round(300 / mean(gaps)))));
   const megabytes = (bytes) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 0)} MB`;
   return [
     ['Average frame rate', `${Math.round(1000 / mean(gaps))} fps`],
@@ -30,14 +36,13 @@ export async function measure(viewer, watch) {
     ...(watch ? [['Savings in movement', watch.level() ? `${watch.level()} of ${watch.steps}` : 'none needed']] : []),
     ...limits,
     // The work, and with it the heat, is roughly the time per frame times the frame rate.
-    ['Graphics card per frame', graphics ? `${graphics.toFixed(1)} ms` : 'not reported'],
-    ['Graphics card busy', graphics ? `${Math.round(graphics * (1000 / mean(gaps)) / 10)}%` : 'not reported'],
+    ...(graphics ? [['Graphics card busy', `${Math.round(graphics * (1000 / mean(gaps)) / 10)}%`]] : []),
     ['Draw calls', calls.toLocaleString('en')],
     ['Triangles', triangles.toLocaleString('en')],
     ['Texture memory', megabytes(textureBytes)],
     ['Files loaded', fileBytes ? megabytes(fileBytes) : 'not reported'],
     ['Model ready after', readyAfter ? `${(readyAfter / 1000).toFixed(1)} s` : 'not reported'],
-    ...[['Of it: downloaded by', 'first-downloaded'], ['Of it: unpacked by', 'first-unpacked'], ['Full detail after', 'model-full']]
+    ...[['Of it: downloaded by', 'first-downloaded'], ['Full detail after', 'model-full']]
       .map(([label, mark]) => [label, performance.getEntriesByName(mark)[0]?.startTime])
       .filter(([, time]) => time)
       .map(([label, time]) => [label, `${(time / 1000).toFixed(1)} s`]),
@@ -45,22 +50,40 @@ export async function measure(viewer, watch) {
   ];
 }
 
-// On a slow device: which kind of work holds it up? Turns with less of one kind at a time.
-async function findLimit(viewer) {
+// What makes one picture expensive? Draws it with less of one kind of work at a time and waits for the
+// graphics card each time. The last two show what light painted into the textures would bring at most.
+function findLimit(viewer, pictures) {
   const usual = viewer.easing();
-  const rate = async (change) => {
-    viewer.setQuality({ easing: { ...usual, ...change } });
-    const times = [];
-    const collect = (time) => times.push(time);
-    viewer.frameListeners.add(collect);
-    await viewer.spinOnce(2);
-    viewer.frameListeners.delete(collect);
-    return `${Math.round((1000 * (times.length - 1)) / (times.at(-1) - times[0]))} fps`;
+  const scene = sceneOf(viewer);
+  const [table, machine] = ['Table', 'Enigma'].map((name) => scene.getObjectByName(name));
+  const rows = [];
+  const cost = (name, easing = {}) => {
+    viewer.setQuality({ easing: { density: 2, miss: 0.4, ...easing } });
+    rows.push([name, `${viewer.costOfFrame(pictures).toFixed(1)} ms`]);
   };
-  const rows = [
-    ['With a quarter of the pixels', await rate({ density: usual.density / 2, miss: usual.miss / 2 })], // the same shapes
-    ['With the roughest shapes', await rate({ miss: 20 })],
-  ];
+  // The same picture on the same shape, without light, shadow and reflections.
+  const unlit = (root, name) => {
+    const old = new Map();
+    root.traverse((mesh) => {
+      if (!mesh.isMesh || mesh.material.transparent) return;
+      const { map, color } = mesh.material;
+      old.set(mesh, mesh.material);
+      mesh.material = new MeshBasicMaterial({ map, color });
+    });
+    cost(name);
+    for (const [mesh, material] of old) {
+      mesh.material.dispose();
+      mesh.material = material;
+    }
+  };
+  cost('One picture takes');
+  cost('· at half the density', { density: 1, miss: 0.2 }); // the same shapes
+  cost('· with rougher shapes', { miss: 0.8 });
+  table.visible = false;
+  cost('· without the table');
+  table.visible = true;
+  unlit(table, '· light baked on the table');
+  unlit(machine, '· light baked on the machine');
   viewer.setQuality({ easing: usual });
   return rows;
 }
@@ -91,19 +114,23 @@ function timeGraphics(renderer) {
   };
 }
 
+function sceneOf(viewer) {
+  let scene = viewer.machine.nodes.lid;
+  while (scene.parent) scene = scene.parent;
+  return scene;
+}
+
 // Numbers that do not depend on the speed of the device. Calls and triangles are those of the
 // last frame, with the shadow pass.
 export function counters(viewer) {
   const { calls, triangles } = viewer.renderer.info.render;
   const fileBytes = [performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')]
     .reduce((sum, entry) => sum + (entry?.encodedBodySize || 0), 0);
-  let scene = viewer.machine.nodes?.lid ?? viewer.machine.lid; // the second form is for before/
-  while (scene.parent) scene = scene.parent;
   return {
     calls,
     triangles,
     fileBytes,
-    textureBytes: textureBytes(scene),
+    textureBytes: textureBytes(sceneOf(viewer)),
     readyAfter: performance.getEntriesByName('model-ready')[0]?.startTime,
   };
 }
