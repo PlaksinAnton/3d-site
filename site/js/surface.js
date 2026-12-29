@@ -27,7 +27,8 @@ export function addWear(material) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 wearAt = texture2D(aoMap, vAoMapUv).rgb;
         // The uneven pattern of the material breaks the soft edge of the wear into chips.
-        float chips = texture2D(roughnessMap, vRoughnessMapUv).r - 0.5;
+        vec4 texelRoughness = texture2D(roughnessMap, vRoughnessMapUv);
+        float chips = texelRoughness.r - 0.5;
         float worn = smoothstep(${num(from)}, ${num(to)}, wearAt.g + chips * ${num(chips)});
         float dirt = smoothstep(${num(clean)}, 1.05, wearAt.b + chips * 0.25) * ${num(dirt)};
         #ifdef USE_COLOR
@@ -37,7 +38,9 @@ export function addWear(material) {
         #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, ${color === null ? 'min(diffuseColor.rgb * 1.12, vec3(1.0))' : vec(r, g, b)}, worn);
         diffuseColor.rgb *= 1.0 - dirt * vec3(0.72, 0.8, 0.9);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      // These two textures were read above already.
+      .replace('#include <aomap_fragment>', THREE.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', 'wearAt.r'))
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * texelRoughness.g;
         roughnessFactor = mix(mix(roughnessFactor, ${num(rough)}, worn), 0.85, dirt * 0.6);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalnessFactor, ${num(metal)}, worn) * (1.0 - dirt * 0.5);`);

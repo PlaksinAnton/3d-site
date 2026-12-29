@@ -5,6 +5,7 @@ import { MachineState } from './machine-state.js';
 import { watchTaps } from './gestures.js';
 import { createHitAreas } from './hit-areas.js';
 import { tuneMaterials } from './materials.js';
+import { takeOutDoubleWork } from './lean.js';
 import { createRoom } from './room.js';
 import { createStandIn } from './stand-in.js';
 import { DARK_SECONDS, LAMP_SECONDS, OPEN_SECONDS, REST_LEVELS, introDistance, introDrift, introLevels } from './intro.js';
@@ -37,6 +38,8 @@ const POINTS = [
   { id: 'rotors', on: 'Enigma', at: [-0.0224, 0.115, -0.075], open: 'Look at rotors', close: 'Step back', when: (now) => now.cover > 0.6 },
 ];
 const TAP_PARTS = { Case_Lid: 'lid', Case_Flap: 'flap', Cover: 'cover', Rotor_Shield: 'shield' };
+
+takeOutDoubleWork();
 
 export function createViewer(stage, pointLayer, { onChange, onIntro = () => {}, onLamp = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
